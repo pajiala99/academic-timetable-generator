@@ -56,7 +56,10 @@ spacing and building changes. It rejects every move that would break a hard cons
 - **Embedded fallback database** (H2 in MySQL mode), so the app runs before MySQL is set up.
 - **Web version**: the same app in your browser, with a dashboard, live generation progress and
   printable timetables. It runs on your own computer only.
-- **Headless CLI** for demos and benchmarks, and **53 automated tests**, including
+- **Application log**: every layer logs through `java.util.logging` to a rotating file,
+  `~/.timetable/slotwise0.log` (database connections, generation outcomes and timings, saved
+  runs, refused requests and server errors).
+- **Headless CLI** for demos and benchmarks, and **54 automated tests**, including
   property tests that check the solver against brute-force enumeration on 3,000 random
   instances.
 
@@ -228,7 +231,8 @@ Options: `--synthetic BATCHES`, `--load MEETINGS_PER_BATCH`, `--room-use FRACTIO
                  Independent validator --> saved to MySQL --> grid views, CSV
 ```
 
-[docs/DESIGN.md](docs/DESIGN.md) explains the model, the algorithms and their correctness
+[docs/diagrams/](docs/diagrams) has the architecture, use case, class, activity, sequence and ER
+diagrams. [docs/DESIGN.md](docs/DESIGN.md) explains the model, the algorithms and their correctness
 arguments, the verification strategy, measured results and limitations.
 
 ### Measured results
@@ -255,7 +259,7 @@ solved; 7 needed restarts, the hardest 6,975 nodes and 0.27 s.
 ./mvnw test
 ```
 
-There are 53 tests. Highlights:
+There are 54 tests. Highlights:
 
 - the solver agrees with **exhaustive brute force** on 3,000 random small instances with
   double periods, lab groups, combined classes, daily limits and lunch breaks (472 feasible,
@@ -287,7 +291,7 @@ academic-timetable-generator/
 ├── pom.xml, mvnw, mvnw.cmd          build (Java 17+, JavaFX 21, MySQL Connector/J 8.4, H2, Jackson,
 │                                    PDFBox, JUnit 5)
 ├── db.properties.example            database settings template
-├── docs/                            DESIGN.md, screenshots
+├── docs/                            DESIGN.md, diagrams/ (UML + ER, PlantUML/Graphviz sources), screenshots
 └── src/
     ├── main/java/edu/timetable/
     │   ├── model/     shared records: Room, Batch, Faculty, Course, TimeSlot, Dataset, ...
@@ -296,7 +300,7 @@ academic-timetable-generator/
     │   │              SoftConstraintEvaluator, SimulatedAnnealer, HardConstraintValidator,
     │   │              TimetableEngine
     │   ├── service/   use cases: TimetableService, SampleData, TimetableGrid, CsvExporter,
-    │   │              PdfExporter, Cli
+    │   │              PdfExporter, AppLog (logging), Cli
     │   ├── ui/        JavaFX: TimetableApp, entity tabs, GenerateTab, TimetableTab, dialogs
     │   └── web/       browser version: WebServer, Api (JSON), GenerationJob, Http
     ├── main/resources/   sql/schema.sql, ui/app.css, web/ (index.html, app.js, style.css)
@@ -312,6 +316,7 @@ academic-timetable-generator/
   password.
 - **"Unsupported JavaFX configuration: classes were loaded from 'unnamed module'"**: this is
   a harmless warning when JavaFX is on the classpath.
+- **Something went wrong and you want details**: see the log file `~/.timetable/slotwise0.log`.
 - **A saved timetable is marked as no longer matching the data**: you edited courses, rooms
   or availability after generating it. Generate a new one.
 

@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import edu.timetable.dao.DataAccessException;
 import edu.timetable.dao.DataStore;
 import edu.timetable.dao.Database;
+import edu.timetable.service.AppLog;
 import edu.timetable.service.TimetableService;
 
 import java.awt.Desktop;
@@ -14,6 +15,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.logging.Logger;
 
 /**
  * SlotWise in the browser: a small local web server for the same engine and database as the
@@ -27,7 +29,10 @@ public final class WebServer {
     private WebServer() {
     }
 
+    private static final Logger LOG = Logger.getLogger(WebServer.class.getName());
+
     public static void main(String[] args) throws IOException {
+        AppLog.init();
         List<String> flags = List.of(args);
         int port = 8080;
         int i = flags.indexOf("--port");
@@ -40,7 +45,8 @@ public final class WebServer {
         HttpServer server = start(service, port);
         String url = "http://localhost:" + server.getAddress().getPort() + "/";
         System.out.println("SlotWise is running at " + url + "  (" + store.database().describe() + ")");
-        System.out.println("Press Ctrl+C to stop.");
+        System.out.println("Press Ctrl+C to stop. Log: " + Database.userDirectory().resolve("slotwise0.log"));
+        LOG.info("Web server listening on " + url);
         if (!flags.contains("--no-browser")) openBrowser(url);
     }
 
@@ -72,6 +78,7 @@ public final class WebServer {
             Throwable root = e;
             while (root.getCause() != null) root = root.getCause();
             System.out.println("Could not connect to " + configured.describe() + ": " + root.getMessage());
+            LOG.warning("MySQL unreachable (" + root.getMessage() + "); using the embedded database");
             System.out.println("Using the embedded database in " + Database.userDirectory() + " instead (configure MySQL in db.properties).");
             return new DataStore(Database.embedded());
         }

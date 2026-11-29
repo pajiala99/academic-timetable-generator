@@ -1,0 +1,28 @@
+@startuml activity
+!include _style.iuml
+start
+:Co-ordinator clicks **Generate timetable**;
+:Background thread starts\n(JavaFX Task / GenerationJob);
+:Load Dataset from the database (DAO layer);
+:**Compile**: split courses into weekly meetings,\nbuild the conflict graph and slot domains;
+:**Prove**: clique lower bound and\nHall's-theorem matching checks;
+if (Proof that no timetable exists?) then (yes)
+  :Show "infeasible, because ..."\nwith the reason;
+  stop
+else (no)
+endif
+:**Search**: backtracking with MRV, DSatur,\nforward checking and restarts;
+if (Result?) then (exhausted)
+  :Report "infeasible (search)";
+  stop
+elseif (time limit) then
+  :Report "undecided";
+  stop
+else (clash-free timetable)
+endif
+:**Improve**: simulated annealing on soft cost\n(moves that break a hard rule are rejected);
+:**Audit**: independent validator re-checks\nevery hard constraint;
+:Save run + entries in one transaction;
+:Show grid by batch / teacher / room;
+stop
+@enduml

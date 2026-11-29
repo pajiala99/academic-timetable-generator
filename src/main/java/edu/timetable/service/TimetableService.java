@@ -11,9 +11,11 @@ import edu.timetable.solver.TimetableEngine;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Logger;
 
 /** Application use cases, tying the persistence layer to the timetable engine. */
 public final class TimetableService {
+    private static final Logger LOG = Logger.getLogger(TimetableService.class.getName());
 
     /**
      * A saved timetable re-checked against the current data, which may have changed since it
@@ -42,13 +44,21 @@ public final class TimetableService {
 
     public TimetableEngine.Result generate(TimetableEngine.Options options, TimetableEngine.Listener listener,
                                            BooleanSupplier cancelled) {
-        return TimetableEngine.run(loadDataset(), options, listener, cancelled);
+        Dataset data = loadDataset();
+        LOG.info("Generation started: " + data.courses().size() + " courses, " + data.batches().size() + " batches, "
+                + data.faculty().size() + " faculty, " + data.rooms().size() + " rooms");
+        long start = System.nanoTime();
+        TimetableEngine.Result result = TimetableEngine.run(data, options, listener, cancelled);
+        LOG.info("Generation finished: " + result.outcome() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        return result;
     }
 
     /** Persists a successful run together with its log. */
     public TimetableRun save(TimetableEngine.Result result, String label) {
         if (!result.success()) throw new IllegalArgumentException("Only successful runs can be saved");
-        return store.timetables().save(label, result.breakdown().total(), String.join("\n", result.log()), result.entries());
+        TimetableRun run = store.timetables().save(label, result.breakdown().total(), String.join("\n", result.log()), result.entries());
+        LOG.info("Saved run #" + run.id() + " (" + result.entries().size() + " entries, soft cost " + result.breakdown().total() + ")");
+        return run;
     }
 
     public Evaluation evaluate(Dataset data, TimetableRun run, SoftConstraintEvaluator.Weights weights) {
@@ -65,5 +75,6 @@ public final class TimetableService {
     public void replaceWithSampleData() {
         store.clearAll();
         store.importDataset(SampleData.department());
+        LOG.info("Database replaced with the sample department");
     }
 }

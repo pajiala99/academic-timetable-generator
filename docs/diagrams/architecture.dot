@@ -1,0 +1,47 @@
+// SlotWise layered architecture. Render: dot -Tpng -Gdpi=200 architecture.dot -o architecture.png
+digraph architecture {
+  rankdir=TB; newrank=true; nodesep=0.25; ranksep=0.4; compound=true;
+  node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#334155", fontname="Helvetica", fontsize=13, margin="0.18,0.08"];
+  edge [color="#334155", arrowsize=0.7, fontname="Helvetica", fontsize=11];
+  graph [fontname="Helvetica-Bold", fontsize=13, style="rounded,filled", color="#334155", fillcolor="#F8FAFC", labeljust=l];
+
+  user [label="Timetable co-ordinator", shape=box, style="rounded,filled", fillcolor="#F2B233"];
+
+  subgraph cluster_fe { label="Front ends";
+    fx [label="JavaFX desktop app\nui/  (tabs, forms, charts)"];
+    br [label="Browser pages\nHTML + CSS + JavaScript"];
+    ws [label="Embedded web server\nweb/  (HttpServer, JSON API)"];
+  }
+  subgraph cluster_svc { label="Service layer  (service/)";
+    ts [label="TimetableService\n(facade: use cases)", fillcolor="#E6F2EF"];
+    tg [label="TimetableGrid\n(cell labels, views)"];
+    ex [label="CsvExporter\nPdfExporter"];
+    lg [label="AppLog\n(java.util.logging)"];
+  }
+  subgraph cluster_eng { label="Engine  (solver/)";
+    te [label="TimetableEngine\n5-stage pipeline", fillcolor="#E6F2EF"];
+    fc [label="FeasibilityChecker\nCliqueFinder, Matching"];
+    bs [label="BacktrackingSolver"];
+    sa [label="SimulatedAnnealer"];
+    hv [label="HardConstraint\nValidator"];
+  }
+  subgraph cluster_dao { label="Persistence  (dao/)";
+    ds [label="DataStore +\nDAO interfaces", fillcolor="#E6F2EF"];
+    jd [label="Jdbc*Dao classes\n(JdbcSupport)"];
+  }
+  db [label="MySQL 8  or  embedded H2", shape=cylinder, fillcolor="#FFF4D6"];
+  model [label="model/  immutable records used by every layer (Room, Batch, Faculty, Course, Dataset)", fillcolor="#1F7A6B", fontcolor="white", color="#1F7A6B"];
+
+  user -> fx; user -> br;
+  br -> ws [label=" HTTP / JSON"];
+  fx -> ts; ws -> ts; fx -> tg; ws -> tg;
+  ts -> ex [constraint=false];
+  ts -> te; ts -> ds;
+  te -> fc; te -> bs; te -> sa; te -> hv;
+  ds -> jd; jd -> db [label=" JDBC"];
+  {rank=same; fx; br}
+  {rank=same; ts; tg; ex; lg}
+  {rank=same; te; ds}
+  {rank=same; fc; bs; sa; hv; jd}
+  db -> model [style=invis];
+}
