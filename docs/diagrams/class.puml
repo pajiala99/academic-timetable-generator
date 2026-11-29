@@ -1,0 +1,74 @@
+@startuml class
+!include _style.iuml
+skinparam classAttributeIconSize 0
+package dao {
+  interface "CrudDao<T>" as CrudDao {
+    +findAll() : List<T>
+    +findById(id) : Optional<T>
+    +insert(T) : T
+    +update(T)
+    +delete(id)
+  }
+  interface RoomDao
+  interface CourseDao
+  interface TimetableDao {
+    +save(label, cost, notes, entries) : TimetableRun
+    +findAllSummaries()
+  }
+  abstract class JdbcSupport {
+    #query(sql, RowMapper<T>, Object...) : List<T>
+    #update(sql, Object...) : int
+    #transaction(SqlWork<T>) : T
+  }
+  class JdbcRoomDao
+  class JdbcCourseDao
+  class JdbcTimetableDao
+  class DataStore {
+    +rooms() : RoomDao
+    +courses() : CourseDao
+    +timetables() : TimetableDao
+    +loadDataset() : Dataset
+  }
+  class DataAccessException
+}
+package solver {
+  class TimetableEngine {
+    +run(Dataset, Options, Listener, cancel) : Result
+  }
+  class Problem
+  class FeasibilityChecker
+  class BacktrackingSolver
+  class SimulatedAnnealer
+  class HardConstraintValidator
+  interface "TimetableEngine.Listener" as Listener
+}
+package service {
+  class TimetableService {
+    +generate(...) : Result
+    +save(Result, label) : TimetableRun
+    +evaluate(...) : Evaluation
+  }
+}
+CrudDao <|-- RoomDao
+CrudDao <|-- CourseDao
+JdbcSupport <|-- JdbcRoomDao
+JdbcSupport <|-- JdbcCourseDao
+JdbcSupport <|-- JdbcTimetableDao
+RoomDao <|.. JdbcRoomDao
+CourseDao <|.. JdbcCourseDao
+TimetableDao <|.. JdbcTimetableDao
+DataStore o-- RoomDao
+DataStore o-- CourseDao
+DataStore o-- TimetableDao
+RuntimeException <|-- DataAccessException
+TimetableService ---> DataStore
+TimetableService --> TimetableEngine
+TimetableEngine --> Problem
+TimetableEngine --> FeasibilityChecker
+TimetableEngine --> BacktrackingSolver
+TimetableEngine --> SimulatedAnnealer
+TimetableEngine --> HardConstraintValidator
+TimetableEngine ..> Listener : notifies
+Problem -[hidden]down-> DataStore
+BacktrackingSolver -[hidden]down-> CrudDao
+@enduml

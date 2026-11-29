@@ -1,0 +1,18 @@
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam ArrowColor #334155
+skinparam BorderColor #334155
+skinparam BackgroundColor white
+skinparam packageBackgroundColor #F8FAFC
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E6F2EF
+skinparam componentBackgroundColor #FFFFFF
+skinparam actorBackgroundColor #F2B233
+skinparam usecaseBackgroundColor #E6F2EF
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityDiamondBackgroundColor #FFF4D6
+skinparam entityBackgroundColor #FFFFFF
+skinparam noteBackgroundColor #FFF9E6
+hide circle

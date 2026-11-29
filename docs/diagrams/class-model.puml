@@ -1,0 +1,57 @@
+@startuml class-model
+!include _style.iuml
+skinparam classAttributeIconSize 0
+package model {
+  class Room <<record>> {
+    id : int
+    code : String
+    building : String
+    capacity : int
+    type : RoomType
+  }
+  enum RoomType {
+    LECTURE
+    LAB
+  }
+  class Batch <<record>> {
+    id : int
+    name : String
+    studentCount : int
+    parentId : Integer
+    +isGroup() : boolean
+  }
+  class Faculty <<record>> {
+    id : int
+    name : String
+    unavailable : Set<TimeSlot>
+    maxPerDay : int
+  }
+  class Course <<record>> {
+    id : int
+    code, title : String
+    facultyId : int
+    batchIds : List<Integer>
+    meetingsPerWeek : int
+    periodsPerMeeting : int
+    roomType : RoomType
+    +isCombined() : boolean
+    +weeklyPeriods() : int
+  }
+  class Dataset <<record>> {
+    config : SchedulingConfig
+    rooms, faculty, batches, courses
+  }
+  class TimetableEntry <<record>> {
+    courseId, meetingIndex : int
+    day, period, roomId : int
+  }
+}
+Dataset *-- Room
+Dataset *-- Batch
+Dataset *-- Faculty
+Dataset *-- Course
+Room --> RoomType
+Batch --> Batch : parent (lab group)
+Course --> Faculty
+Course --> Batch
+@enduml

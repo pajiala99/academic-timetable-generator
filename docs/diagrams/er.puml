@@ -1,0 +1,75 @@
+@startuml er
+!include _style.iuml
+hide methods
+hide stereotypes
+entity settings {
+  * setting_key : VARCHAR(64) <<PK>>
+  --
+  setting_value : VARCHAR(255)
+}
+entity room {
+  * id : INT <<PK>>
+  --
+  code : VARCHAR(32) <<UNIQUE>>
+  building : VARCHAR(64)
+  capacity : INT  CHECK > 0
+  room_type : VARCHAR(16)
+}
+entity faculty {
+  * id : INT <<PK>>
+  --
+  name : VARCHAR(100) <<UNIQUE>>
+  max_per_day : INT  CHECK >= 0
+}
+entity faculty_unavailability {
+  * faculty_id : INT <<PK, FK>>
+  * day_index : INT <<PK>>
+  * period_index : INT <<PK>>
+}
+entity batch {
+  * id : INT <<PK>>
+  --
+  name : VARCHAR(64) <<UNIQUE>>
+  student_count : INT  CHECK > 0
+  parent_id : INT <<FK, nullable>>
+}
+entity course {
+  * id : INT <<PK>>
+  --
+  code : VARCHAR(32)
+  title : VARCHAR(128)
+  faculty_id : INT <<FK>>
+  meetings_per_week : INT
+  periods_per_meeting : INT
+  room_type : VARCHAR(16)
+}
+entity course_batch {
+  * course_id : INT <<PK, FK>>
+  * batch_id : INT <<PK, FK>>
+}
+entity timetable_run {
+  * id : INT <<PK>>
+  --
+  created_at : TIMESTAMP
+  label : VARCHAR(128)
+  soft_cost : DOUBLE
+  notes : TEXT
+}
+entity timetable_entry {
+  * run_id : INT <<PK, FK>>
+  * course_id : INT <<PK, FK>>
+  * meeting_index : INT <<PK>>
+  --
+  day_index : INT
+  period_index : INT
+  room_id : INT <<FK>>
+}
+faculty ||--o{ faculty_unavailability : "is off in"
+faculty ||--o{ course : teaches
+batch |o--o{ batch : "lab group of"
+course ||--|{ course_batch : "attended by"
+batch ||--o{ course_batch : attends
+timetable_run ||--o{ timetable_entry : contains
+course ||--o{ timetable_entry : "placed as"
+room ||--o{ timetable_entry : hosts
+@enduml

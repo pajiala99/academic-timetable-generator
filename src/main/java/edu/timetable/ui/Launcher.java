@@ -11,6 +11,7 @@ public final class Launcher {
 
     /** {@code --web} starts the browser version instead of the desktop window. */
     public static void main(String[] args) throws Exception {
+        edu.timetable.service.AppLog.init();
         if (java.util.Arrays.asList(args).contains("--web")) edu.timetable.web.WebServer.main(args);
         else TimetableApp.main(args);
     }

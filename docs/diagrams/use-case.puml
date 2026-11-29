@@ -1,0 +1,33 @@
+@startuml use-case
+!include _style.iuml
+left to right direction
+actor "Timetable\nco-ordinator" as A
+actor "Teacher / student\n(reads the timetable)" as R
+rectangle "SlotWise" {
+  usecase "Manage rooms" as UC1
+  usecase "Manage batches\nand lab groups" as UC2
+  usecase "Manage faculty,\navailability, daily limit" as UC3
+  usecase "Manage courses\n(double periods, combined)" as UC4
+  usecase "Set week shape\nand lunch break" as UC5
+  usecase "Generate timetable" as UC6
+  usecase "Check feasibility\n(prove impossibility)" as UC7
+  usecase "Validate against\nhard constraints" as UC8
+  usecase "View timetable by\nbatch / teacher / room" as UC9
+  usecase "Export PDF / CSV,\nprint" as UC10
+  usecase "Load sample\ndepartment" as UC11
+}
+A --> UC1
+A --> UC2
+A --> UC3
+A --> UC4
+A --> UC5
+A --> UC6
+A --> UC11
+A --> UC9
+R --> UC9
+R --> UC10
+UC6 ..> UC7 : <<include>>
+UC6 ..> UC8 : <<include>>
+UC9 ..> UC8 : <<include>>
+UC10 ..> UC9 : <<extend>>
+@enduml

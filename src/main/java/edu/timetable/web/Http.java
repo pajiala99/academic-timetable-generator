@@ -16,11 +16,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** A minimal JSON router and static-file server on top of the JDK's built-in HTTP server. */
 final class Http {
+    private static final Logger LOG = Logger.getLogger(Http.class.getName());
     static final ObjectMapper JSON = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     private Http() {
@@ -111,16 +114,24 @@ final class Http {
                 try {
                     result = route.handler().handle(new Request(ex.getRequestMethod(), matched, query(ex), body));
                 } catch (ApiError e) {
+                    LOG.fine(ex.getRequestMethod() + " " + path + " -> " + e.status + ": " + e.getMessage());
                     sendJson(ex, e.status, Map.of("error", e.getMessage()));
                     return;
                 } catch (DataAccessException e) {
-                    if (e.isConstraintViolation()) sendJson(ex, 409, Map.of("error", constraintMessage.apply(e)));
-                    else sendJson(ex, 500, Map.of("error", "Database error: " + e.getMessage()));
+                    if (e.isConstraintViolation()) {
+                        LOG.fine(ex.getRequestMethod() + " " + path + " -> 409: " + e.getMessage());
+                        sendJson(ex, 409, Map.of("error", constraintMessage.apply(e)));
+                        return;
+                    }
+                    LOG.log(Level.SEVERE, ex.getRequestMethod() + " " + path + " -> 500 (database)", e);
+                    sendJson(ex, 500, Map.of("error", "Database error: " + e.getMessage()));
                     return;
                 } catch (IllegalArgumentException e) {
+                    LOG.fine(ex.getRequestMethod() + " " + path + " -> 400: " + e.getMessage());
                     sendJson(ex, 400, Map.of("error", e.getMessage()));
                     return;
                 } catch (Exception e) {
+                    LOG.log(Level.SEVERE, ex.getRequestMethod() + " " + path + " -> 500", e);
                     sendJson(ex, 500, Map.of("error", e.getClass().getSimpleName() + ": " + e.getMessage()));
                     return;
                 }

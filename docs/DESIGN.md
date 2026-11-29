@@ -314,6 +314,10 @@ settings: key/value pairs (shape of the week)
 - **DAO interfaces** (`RoomDao`, `CourseDao`, ...) with JDBC implementations sit behind a
   `DataStore`. The engine only ever sees a `Dataset` record, so it does not know about the
   database.
+- **Logging**: `service/AppLog` attaches a rotating `FileHandler` (three files of 1 MB) to the
+  `edu.timetable` logger; every class logs through `Logger.getLogger(getClass().getName())`.
+  Connections, fallbacks, schema upgrades, generation outcomes and timings, saved runs, refused
+  requests (FINE) and server errors with stack traces (SEVERE) are recorded.
 - **Configuration** comes from `db.properties` or environment variables. The schema is
   created at start-up (`schema.sql`, idempotent), and a database from an older release is
   **upgraded in place**: missing columns are detected through JDBC metadata and added. An **embedded H2 database in MySQL mode**

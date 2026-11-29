@@ -3,6 +3,7 @@ package edu.timetable.ui;
 import edu.timetable.dao.DataAccessException;
 import edu.timetable.dao.DataStore;
 import edu.timetable.dao.Database;
+import edu.timetable.service.AppLog;
 import edu.timetable.service.TimetableService;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -27,6 +28,7 @@ import javafx.stage.Stage;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.logging.Logger;
 
 /**
  * JavaFX entry point. Connects to MySQL (or, on request or if MySQL is unreachable, to the
@@ -36,9 +38,11 @@ import java.util.Optional;
  * department into an empty database without asking.
  */
 public class TimetableApp extends Application {
+    private static final Logger LOG = Logger.getLogger(TimetableApp.class.getName());
     private TabPane tabs;
 
     public static void main(String[] args) {
+        AppLog.init();
         launch(args);
     }
 
@@ -52,7 +56,7 @@ public class TimetableApp extends Application {
         }
         TimetableService service = new TimetableService(store);
         if (store.isEmpty() && (args.contains("--sample") || Dialogs.confirm(null, "The database is empty",
-                "Load the sample Computer Science department (6 batches, 16 faculty, 10 rooms, 42 courses)?\n\n"
+                "Load the sample Computer Science department (6 batches plus 4 lab groups, 16 faculty, 11 rooms, 49 courses)?\n\n"
                         + "You can edit or replace it afterwards."))) {
             service.replaceWithSampleData();
         }
@@ -74,6 +78,10 @@ public class TimetableApp extends Application {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Label tagline = new Label("Clash-free timetables, proven.");
         tagline.getStyleClass().add("tagline");
+        // The title and tagline keep their width; a long database description is elided instead.
+        title.setMinWidth(Region.USE_PREF_SIZE);
+        tagline.setMinWidth(Region.USE_PREF_SIZE);
+        db.setMinWidth(0);
         HBox header = new HBox(12, title, tagline, spacer, db);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(10, 14, 10, 14));
@@ -144,6 +152,7 @@ public class TimetableApp extends Application {
         try {
             return new DataStore(configured);
         } catch (DataAccessException e) {
+            LOG.warning("MySQL unreachable: " + rootMessage(e));
             ButtonType useEmbedded = new ButtonType("Use embedded database", ButtonBar.ButtonData.OK_DONE);
             ButtonType quit = new ButtonType("Exit", ButtonBar.ButtonData.CANCEL_CLOSE);
             Alert alert = Dialogs.alert(Alert.AlertType.WARNING, null, "Could not connect to MySQL",

@@ -1,0 +1,34 @@
+@startuml sequence
+!include _style.iuml
+skinparam participantBackgroundColor #FFFFFF
+actor User
+participant "Browser\n(app.js)" as B
+participant "Api / Http\n(JSON router)" as API
+participant GenerationJob as J
+participant TimetableService as S
+participant TimetableEngine as E
+participant "DataStore\n(JDBC DAOs)" as D
+database "MySQL / H2" as DB
+User -> B : Generate timetable
+B -> API : POST /api/generate {weights, limits}
+API -> J : start(options)
+API --> B : 200 {running: true}
+J -> S : generate(options, listener)
+S -> D : loadDataset()
+D -> DB : SELECT ... (PreparedStatement)
+DB --> D : rows
+D --> S : Dataset
+S -> E : run(dataset, options)
+E --> J : log / stage / cost progress
+loop every 500 ms
+  B -> API : GET /api/generate
+  API --> B : progress, log, cost curve
+end
+E --> S : Result (SUCCESS, entries)
+J -> S : save(result, label)
+S -> D : timetables().save(...)
+D -> DB : INSERT run + entries\n(one transaction, commit)
+B -> API : GET /api/runs/{id}/grid?view=BATCH
+API --> B : grid JSON
+B --> User : timetable with lunch column
+@enduml
