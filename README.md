@@ -19,6 +19,8 @@ timetable that satisfies every hard constraint. **Simulated annealing** then imp
 against a weighted soft-constraint objective: batch idle gaps, faculty load spread, session
 spacing and building changes. It rejects every move that would break a hard constraint.
 
+**Project report and slides:** [report (PDF)](docs/report/SlotWise_Report.pdf) · [presentation (PDF)](docs/report/SlotWise_Presentation.pdf)
+
 ![Weekly timetable of batch CSE-1A, with its lab groups' double-period labs running in parallel](docs/screenshots/timetable-batch.png)
 
 ## Features
@@ -232,7 +234,8 @@ Options: `--synthetic BATCHES`, `--load MEETINGS_PER_BATCH`, `--room-use FRACTIO
 ```
 
 [docs/diagrams/](docs/diagrams) has the architecture, use case, class, activity, sequence and ER
-diagrams. [docs/DESIGN.md](docs/DESIGN.md) explains the model, the algorithms and their correctness
+diagrams. The [project report](docs/report/SlotWise_Report.pdf) walks through the design and
+implementation chapter by chapter. [docs/DESIGN.md](docs/DESIGN.md) explains the model, the algorithms and their correctness
 arguments, the verification strategy, measured results and limitations.
 
 ### Measured results
@@ -291,7 +294,7 @@ academic-timetable-generator/
 ├── pom.xml, mvnw, mvnw.cmd          build (Java 17+, JavaFX 21, MySQL Connector/J 8.4, H2, Jackson,
 │                                    PDFBox, JUnit 5)
 ├── db.properties.example            database settings template
-├── docs/                            DESIGN.md, diagrams/ (UML + ER, PlantUML/Graphviz sources), screenshots
+├── docs/                            DESIGN.md, diagrams/ (UML + ER, PlantUML/Graphviz sources), report/ (report + slides PDF), screenshots
 └── src/
     ├── main/java/edu/timetable/
     │   ├── model/     shared records: Room, Batch, Faculty, Course, TimeSlot, Dataset, ...
