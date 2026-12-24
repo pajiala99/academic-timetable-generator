@@ -88,7 +88,7 @@
                     <mainClass>edu.timetable.service.Cli</mainClass>
                 </configuration>
             </plugin>
-            <!-- mvn package  ->  target/timetable-generator-1.0.0-all.jar -->
+            <!-- mvn package  ->  target/slotwise-<version>-all.jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>

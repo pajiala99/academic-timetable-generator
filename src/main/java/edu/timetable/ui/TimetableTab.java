@@ -35,6 +35,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -114,9 +115,11 @@ final class TimetableTab extends Tab implements Refreshable {
         exportAll.disableProperty().bind(runs.valueProperty().isNull());
         print.disableProperty().bind(runs.valueProperty().isNull());
 
-        HBox toolbar = new HBox(8, new Label("Run"), runs, delete, new Separator(Orientation.VERTICAL),
-                new Label("View by"), perspective, subject, new Separator(Orientation.VERTICAL), exportView, exportAll, print);
-        toolbar.setAlignment(Pos.CENTER_LEFT);
+        // Three groups: in a narrow window they move to a second line instead of being squeezed.
+        FlowPane toolbar = new FlowPane(8, 8,
+                group(new Label("Run"), runs, delete, new Separator(Orientation.VERTICAL)),
+                group(new Label("View by"), perspective, subject, new Separator(Orientation.VERTICAL)),
+                group(exportView, exportAll, print));
         toolbar.setPadding(new Insets(12, 12, 6, 12));
 
         grid.setHgap(4);
@@ -310,6 +313,12 @@ final class TimetableTab extends Tab implements Refreshable {
             status.setText("Could not evaluate this timetable: " + e.getMessage());
             status.getStyleClass().add("bad");
         }
+    }
+
+    private static HBox group(Node... controls) {
+        HBox box = new HBox(8, controls);
+        box.setAlignment(Pos.CENTER_LEFT);
+        return box;
     }
 
     private void deleteRun() {

@@ -26,6 +26,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
@@ -72,6 +73,9 @@ final class GenerateTab extends Tab implements Refreshable {
         setClosable(false);
 
         GridPane form = Forms.grid();
+        // Labels are shown whole; the number fields give way instead.
+        form.getColumnConstraints().get(0).setMinWidth(Region.USE_PREF_SIZE);
+        form.getColumnConstraints().get(1).setMinWidth(180);
         int r = 0;
         form.add(heading("Week"), 0, r++, 2, 1);
         Forms.row(form, r++, "Days per week", days);
@@ -128,6 +132,7 @@ final class GenerateTab extends Tab implements Refreshable {
         log.setWrapText(true);
         progress.setMaxWidth(Double.MAX_VALUE);
         summary.setWrapText(true);
+        summary.setMinHeight(Region.USE_PREF_SIZE);
         summary.getStyleClass().add("summary");
         HBox status = new HBox(10, stage);
         status.setAlignment(Pos.CENTER_LEFT);
