@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>SlotWise</title>
+    <meta name="description" content="Builds clash-free weekly timetables for a whole department.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -16,7 +17,7 @@
     </a>
     <span id="db-badge" class="db-badge"></span>
 </header>
-<nav class="tabs" id="tabs">
+<nav class="tabs" id="tabs" aria-label="Pages">
     <a href="#/dashboard" data-route="dashboard">Dashboard</a>
     <a href="#/rooms" data-route="rooms">Rooms</a>
     <a href="#/batches" data-route="batches">Batches</a>
@@ -25,10 +26,10 @@
     <a href="#/generate" data-route="generate">Generate</a>
     <a href="#/timetable" data-route="timetable">Timetable</a>
 </nav>
-<main id="view" aria-live="polite"></main>
+<main id="view" tabindex="-1"></main>
 <div id="print-area"></div>
 <div id="toast" role="status"></div>
-<dialog id="modal"></dialog>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
 <script src="app.js"></script>
 </body>
 </html>

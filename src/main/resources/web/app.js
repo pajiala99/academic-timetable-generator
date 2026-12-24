@@ -48,8 +48,13 @@ function plural(n, word) {
     return `${n} ${n === 1 ? word : word.endsWith('ch') ? word + 'es' : word + 's'}`;
 }
 
+let lastField = 0;
+/** A labelled form field: clicking the label focuses the input, and screen readers announce both label and hint. */
 function field(label, input, hint) {
-    return h('div', {class: 'field'}, h('label', {}, label), input, hint ? h('div', {class: 'hint'}, hint) : null);
+    input.id = input.id || `field-${++lastField}`;
+    if (hint) input.setAttribute('aria-describedby', `${input.id}-hint`);
+    return h('div', {class: 'field'}, h('label', {htmlFor: input.id}, label), input,
+        hint ? h('div', {class: 'hint', id: `${input.id}-hint`}, hint) : null);
 }
 
 function select(options, value) {
@@ -66,6 +71,7 @@ function hashParams() {
 // ---------------------------------------------------------------------------------------------
 
 const routes = {};
+let shownRoute = '';
 let leaveCurrent = () => {};
 
 async function render() {
@@ -73,14 +79,24 @@ async function render() {
     const route = routes[name] ? name : 'dashboard';
     leaveCurrent();
     leaveCurrent = () => {};
-    for (const a of document.querySelectorAll('#tabs a')) a.classList.toggle('active', a.dataset.route === route);
+    for (const a of document.querySelectorAll('#tabs a')) {
+        const active = a.dataset.route === route;
+        a.classList.toggle('active', active);
+        if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        if (active) a.scrollIntoView({block: 'nearest', inline: 'center'}); // the tabs scroll sideways on a phone
+    }
     const main = document.getElementById('view');
+    const focused = main.contains(document.activeElement) ? document.activeElement.id : '';
     main.replaceChildren(h('div', {class: 'spinner'}, 'Loading...'));
     try {
         await routes[route](main);
     } catch (e) {
-        main.replaceChildren(h('div', {class: 'error-box'}, e.message));
+        main.replaceChildren(h('div', {class: 'error-box', role: 'alert'}, e.message));
     }
+    // Drawing the page again drops the keyboard focus: put it back on the same control, or on a newly opened page.
+    const target = (focused && document.getElementById(focused)) || (shownRoute && shownRoute !== route ? main : null);
+    if (target) target.focus({preventScroll: true});
+    shownRoute = route;
 }
 
 window.addEventListener('hashchange', render);
@@ -176,14 +192,15 @@ function entityPage(cfg) {
             Object.assign(ctx, await cfg.load());
             draw();
         };
-        const edit = (it) => openForm(it ? `Edit ${cfg.describe(it, ctx)}` : `Add ${cfg.noun}`, cfg.form(it, ctx), async (value) => {
+        const called = cfg.called || (it => cfg.describe(it, ctx));
+        const edit = (it) => openForm(it ? `Edit ${called(it)}` : `Add ${cfg.noun}`, cfg.form(it, ctx), async (value) => {
             if (it) await api('PUT', `${cfg.endpoint}/${it.id}`, value);
             else await api('POST', cfg.endpoint, value);
             toast(it ? 'Saved.' : `Added ${cfg.noun}.`);
             await reload();
         });
         const remove = async (it) => {
-            if (!confirm(`Delete ${cfg.describe(it, ctx)}?`)) return;
+            if (!confirm(`Delete ${called(it)}?`)) return;
             try {
                 await api('DELETE', `${cfg.endpoint}/${it.id}`);
                 toast('Deleted.');
@@ -196,10 +213,11 @@ function entityPage(cfg) {
             h('div', {class: 'page-head'},
                 h('h1', {}, cfg.title), count, h('div', {class: 'spacer'}),
                 h('input', {class: 'search', type: 'search', placeholder: `Search ${plural(2, cfg.noun).slice(2)}`,
+                    'aria-label': `Search ${plural(2, cfg.noun).slice(2)}`,
                     oninput: e => { needle = e.target.value.trim().toLowerCase(); draw(); }}),
                 h('button', {class: 'btn primary', onclick: () => edit(null)}, `Add ${cfg.noun}`)),
             h('div', {class: 'table-wrap'}, h('table', {},
-                h('thead', {}, h('tr', {}, cfg.columns.map(([label]) => h('th', {}, label)), h('th'))), tbody)));
+                h('thead', {}, h('tr', {}, cfg.columns.map(([label]) => h('th', {}, label)), h('th', {}, h('span', {class: 'sr-only'}, 'Actions')))), tbody)));
         draw();
     };
 }
@@ -207,7 +225,8 @@ function entityPage(cfg) {
 /** Opens a modal form. {@code body} is {node, read()}; errors from save keep the dialog open. */
 function openForm(title, body, save) {
     const dlg = document.getElementById('modal');
-    const error = h('p', {class: 'form-error'});
+    body.node.classList.add('form-fields');
+    const error = h('p', {class: 'form-error', role: 'alert'});
     const form = h('form', {
         onsubmit: async (e) => {
             e.preventDefault();
@@ -220,7 +239,7 @@ function openForm(title, body, save) {
             }
         }
     },
-        h('h2', {}, title), body.node, error,
+        h('h2', {id: 'modal-title'}, title), body.node, error,
         h('div', {class: 'dialog-actions'},
             h('button', {type: 'button', class: 'btn', onclick: () => dlg.close()}, 'Cancel'),
             h('button', {type: 'submit', class: 'btn primary'}, 'Save')));
@@ -329,7 +348,13 @@ routes.faculty = entityPage({
             for (let p = 0; p < periodsPerDay; p++) {
                 const key = `${d}:${p}`;
                 const btn = h('button', {type: 'button', class: 'slot' + (off.has(key) ? ' off' : ''), title: `${dayNames[d]} P${p + 1}`,
-                    onclick: () => { off.has(key) ? off.delete(key) : off.add(key); btn.classList.toggle('off'); btn.textContent = off.has(key) ? 'off' : ''; }},
+                    'aria-label': `${dayNames[d]} P${p + 1} off`, 'aria-pressed': String(off.has(key)),
+                    onclick: () => {
+                        off.has(key) ? off.delete(key) : off.add(key);
+                        btn.classList.toggle('off');
+                        btn.setAttribute('aria-pressed', String(off.has(key)));
+                        btn.textContent = off.has(key) ? 'off' : '';
+                    }},
                     off.has(key) ? 'off' : '');
                 grid.append(btn);
             }
@@ -367,6 +392,7 @@ routes.courses = entityPage({
         const [items, batches, faculty] = await Promise.all([api('GET', '/api/courses'), api('GET', '/api/batches'), api('GET', '/api/faculty')]);
         return {items, batches, faculty};
     },
+    called: c => `${c.code} ${c.title}`,
     describe: (c, ctx) => `${c.code} ${c.title} ${c.batchIds.map(id => nameOf(ctx.batches, id)).join(' ')} ${nameOf(ctx.faculty, c.facultyId)}`,
     columns: [
         ['Code', c => h('strong', {}, c.code)],
@@ -393,7 +419,7 @@ routes.courses = entityPage({
                 ? `Combined class: all ${picked.length} batches attend every meeting together (${students} students).`
                 : 'Tick more than one batch for a combined class or shared elective.';
         };
-        const checks = h('div', {class: 'checks'}, [...ctx.batches].sort((a, b) => a.name.localeCompare(b.name)).map(b =>
+        const checks = h('div', {class: 'checks', role: 'group', 'aria-label': 'Batches'}, [...ctx.batches].sort((a, b) => a.name.localeCompare(b.name)).map(b =>
             h('label', {}, h('input', {type: 'checkbox', checked: chosen.has(b.id),
                 onchange: e => { e.target.checked ? chosen.add(b.id) : chosen.delete(b.id); updateHint(); }}), `${b.name} (${b.studentCount})`)));
         updateHint();
@@ -405,7 +431,7 @@ routes.courses = entityPage({
         return {
             node: h('div', {},
                 field('Course code', code), field('Title', title),
-                h('div', {class: 'field'}, h('label', {}, 'Batches'), checks, hint),
+                h('div', {class: 'field'}, h('span', {class: 'label'}, 'Batches'), checks, hint),
                 field('Faculty', teacher), field('Meetings per week', meetings),
                 field('Length', length, 'Consecutive periods per meeting, in one room on one day.'),
                 field('Room type', type)),
@@ -436,14 +462,14 @@ routes.generate = async (main) => {
         sessionSpacing: input(4, {min: 0, step: 0.5}), buildingChange: input(2, {min: 0, step: 0.5}),
         roomFit: input(1, {min: 0, step: 0.5}),
     };
-    const label = h('input', {placeholder: 'defaults to date and time'});
+    const label = h('input', {id: 'save-as', placeholder: 'defaults to date and time', 'aria-label': 'Save the timetable as'});
     const go = h('button', {class: 'btn primary', type: 'submit'}, 'Generate timetable');
     const cancel = h('button', {class: 'btn', type: 'button', disabled: true, onclick: () => api('POST', '/api/generate/cancel')}, 'Cancel');
 
-    const stage = h('div', {class: 'muted'}, 'Ready.');
+    const stage = h('div', {class: 'muted stage', role: 'status'}, 'Ready.');
     const bar = h('div');
     const progress = h('div', {class: 'progress'}, bar);
-    const summary = h('div');
+    const summary = h('div', {role: 'status'});
     const chartBox = h('div', {class: 'chart'});
     const log = h('pre', {class: 'log'}, 'The log of the run appears here.');
 
@@ -454,24 +480,29 @@ routes.generate = async (main) => {
         try {
             await api('POST', '/api/generate', body);
             poll();
+            // On a phone the progress sits below the form: go there. On a wide screen it is beside it already.
+            if (stage.getBoundingClientRect().top > innerHeight - 80) {
+                const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                stage.scrollIntoView({block: 'start', behavior: calm ? 'auto' : 'smooth'});
+            }
         } catch (err) {
             toast(err.message, true);
         }
     }},
-        h('h3', {}, 'Week'), field('Days per week', f.days), field('Periods per day', f.periodsPerDay),
+        h('h2', {}, 'Week'), field('Days per week', f.days), field('Periods per day', f.periodsPerDay),
         field('Lunch after period (0 = none)', f.lunchAfter),
-        h('h3', {}, 'Search (hard constraints)'), field('Time limit (s)', f.timeLimitSeconds), field('Clique bound (s)', f.cliqueSeconds),
-        h('h3', {}, 'Annealing (soft constraints)'), field('Iterations', f.iterations), field('Random seed', f.seed),
-        h('h3', {}, 'Soft-constraint weights'), field('Batch idle gap', f.idleGap), field('Faculty load spread', f.loadSpread),
+        h('h2', {}, 'Search (hard constraints)'), field('Time limit (s)', f.timeLimitSeconds), field('Clique bound (s)', f.cliqueSeconds),
+        h('h2', {}, 'Annealing (soft constraints)'), field('Iterations', f.iterations), field('Random seed', f.seed),
+        h('h2', {}, 'Soft-constraint weights'), field('Batch idle gap', f.idleGap), field('Faculty load spread', f.loadSpread),
         field('Session spacing', f.sessionSpacing), field('Building change', f.buildingChange), field('Room fit', f.roomFit),
-        h('h3', {}, 'Save as'), h('div', {class: 'field', style: {gridTemplateColumns: '1fr'}}, label),
-        h('div', {style: {display: 'flex', gap: '8px', marginTop: '8px'}}, go, cancel));
+        h('h2', {}, 'Save as'), h('div', {class: 'field', style: {gridTemplateColumns: '1fr'}}, label),
+        h('div', {class: 'form-actions'}, go, cancel));
 
-    main.replaceChildren(h('div', {class: 'gen'}, form,
+    main.replaceChildren(h('h1', {class: 'sr-only'}, 'Generate a timetable'), h('div', {class: 'gen'}, form,
         h('div', {class: 'card', style: {display: 'flex', flexDirection: 'column', gap: '12px'}},
             stage, progress, summary,
             h('div', {}, h('h2', {style: {margin: '4px 0'}}, 'Soft-constraint cost'), chartBox,
-                h('div', {class: 'legend'}, h('span', {style: {color: '#f97316'}}, 'current'), h('span', {style: {color: '#2563eb'}}, 'best so far'))),
+                h('div', {class: 'legend'}, h('span', {class: 'current'}, 'current'), h('span', {class: 'best'}, 'best so far'))),
             log)));
 
     let timer = null;
@@ -488,7 +519,7 @@ routes.generate = async (main) => {
             summary.replaceChildren();
         } else if (st.runId) {
             summary.replaceChildren(h('div', {class: 'summary good'}, st.summary, ' ',
-                h('a', {class: 'btn small primary', href: `#/timetable?run=${st.runId}`, style: {marginLeft: '8px'}}, 'View timetable')));
+                h('a', {class: 'btn small primary', href: `#/timetable?run=${st.runId}`, style: {marginTop: '4px'}}, 'View timetable')));
         } else {
             summary.replaceChildren(h('div', {class: 'summary bad'}, st.error || st.summary || st.outcomeText,
                 st.reasons && st.reasons.length ? h('ul', {}, st.reasons.map(r => h('li', {}, r))) : null));
@@ -510,6 +541,9 @@ function costChart(trace) {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', trace && trace.length > 1
+        ? `Soft-constraint cost from ${Math.round(trace[0][1])} down to ${Math.round(trace[trace.length - 1][2])}` : 'No cost curve yet');
     const add = (tag, attrs, text) => {
         const el = document.createElementNS(ns, tag);
         for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -519,7 +553,7 @@ function costChart(trace) {
     };
     add('rect', {x: L, y: T, width: W - L - R, height: H - T - B, fill: '#f8fafc', stroke: '#e2e8f0'});
     if (!trace || trace.length < 2) {
-        add('text', {x: W / 2, y: H / 2, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 13}, 'The cost curve appears while annealing runs.');
+        add('text', {x: W / 2, y: H / 2, 'text-anchor': 'middle', fill: '#596880', 'font-size': 13}, 'The cost curve appears while annealing runs.');
         return svg;
     }
     const maxX = Math.max(...trace.map(t => t[0])) || 1;
@@ -527,9 +561,9 @@ function costChart(trace) {
     const minY = Math.min(...ys), maxY = Math.max(...ys) || 1;
     const x = v => L + (v / maxX) * (W - L - R);
     const y = v => T + (1 - (v - minY) / ((maxY - minY) || 1)) * (H - T - B);
-    for (const [v, anchor] of [[maxY, T + 4], [minY, H - B]]) add('text', {x: L - 6, y: anchor + 4, 'text-anchor': 'end', fill: '#64748b', 'font-size': 11}, Math.round(v));
-    add('text', {x: W - R, y: H - 8, 'text-anchor': 'end', fill: '#64748b', 'font-size': 11}, `${maxX.toLocaleString()} iterations`);
-    add('polyline', {points: trace.map(t => `${x(t[0])},${y(t[1])}`).join(' '), fill: 'none', stroke: '#f97316', 'stroke-width': 1.5});
+    for (const [v, anchor] of [[maxY, T + 4], [minY, H - B]]) add('text', {x: L - 6, y: anchor + 4, 'text-anchor': 'end', fill: '#596880', 'font-size': 11}, Math.round(v));
+    add('text', {x: W - R, y: H - 8, 'text-anchor': 'end', fill: '#596880', 'font-size': 11}, `${maxX.toLocaleString()} iterations`);
+    add('polyline', {points: trace.map(t => `${x(t[0])},${y(t[1])}`).join(' '), fill: 'none', stroke: '#ea580c', 'stroke-width': 1.5});
     add('polyline', {points: trace.map(t => `${x(t[0])},${y(t[2])}`).join(' '), fill: 'none', stroke: '#2563eb', 'stroke-width': 2});
     return svg;
 }
@@ -560,19 +594,24 @@ routes.timetable = async (main) => {
         location.hash = `#/timetable?run=${state.run}&view=${state.view}&subject=${state.subject}`;
     };
     const runSel = select(runs.map(r => [r.id, `#${r.id}  ${r.label}  (cost ${r.softCost.toFixed(1)})`]), state.run);
+    runSel.id = 'run-select';
     runSel.onchange = () => go({run: Number(runSel.value)});
     const viewSel = select([['BATCH', 'Batch'], ['FACULTY', 'Faculty'], ['ROOM', 'Room']], state.view);
+    viewSel.id = 'view-select';
     viewSel.onchange = () => go({view: viewSel.value, subject: ''});
     const subjectSel = select(data.subjects.map(s => [s.id, s.name]), state.subject);
+    subjectSel.id = 'subject-select';
     subjectSel.onchange = () => go({subject: subjectSel.value});
 
     const viewName = {BATCH: 'Batch', FACULTY: 'Faculty', ROOM: 'Room'}[data.view];
+    subjectSel.setAttribute('aria-label', viewName);
     const st = data.status;
     main.replaceChildren(
+        h('h1', {class: 'sr-only'}, `${viewName} timetable: ${data.subject ? data.subject.name : ''}`),
         h('div', {class: 'toolbar'},
-            h('label', {}, 'Run '), runSel,
+            h('label', {}, 'Run ', runSel),
             h('div', {class: 'sep'}),
-            h('label', {}, 'View by '), viewSel, subjectSel,
+            h('label', {}, 'View by ', viewSel), subjectSel,
             h('div', {class: 'sep'}),
             h('button', {class: 'btn', onclick: () => window.print(), title: "Use your browser's \"Save as PDF\" destination for a PDF"}, 'Print / Save as PDF'),
             h('button', {class: 'btn', onclick: () => printEvery(state, data, viewName)}, `Print every ${viewName.toLowerCase()}`),
@@ -602,7 +641,7 @@ function gridNode(data) {
         if (p + 1 === lunchAfter) columns.push('44px');
     }
     const grid = h('div', {class: 'tt-grid', style: {gridTemplateColumns: columns.join(' ')}});
-    grid.append(h('div'));
+    grid.append(h('div', {class: 'tt-day'}));
     for (let p = 0; p < periodsPerDay; p++) {
         grid.append(h('div', {class: 'tt-head'}, `P${p + 1}`));
         if (p + 1 === lunchAfter) grid.append(h('div', {class: 'tt-head lunch-head'}, 'Lunch'));
@@ -610,23 +649,24 @@ function gridNode(data) {
     data.rows.forEach((row, d) => {
         grid.append(h('div', {class: 'tt-day'}, dayNames[d]));
         row.forEach((cell, p) => {
-            gridCell(grid, cell);
+            gridCell(grid, cell, `${dayNames[d]} P${p + 1}: `);
             if (p + 1 === lunchAfter) grid.append(h('div', {class: 'tt-lunch', title: 'Lunch break: no class runs through it'}, 'Lunch'));
         });
     });
     return grid;
 }
 
-function gridCell(grid, cell) {
+/** {@code when} ("Mon P3: ") is only read out: on screen the headings say it. */
+function gridCell(grid, cell, when) {
     if (!cell.items.length) {
-        grid.append(h('div', {class: 'tt-cell empty', title: 'Free slot: nothing is scheduled here'}, 'Free'));
+        grid.append(h('div', {class: 'tt-cell empty', title: 'Free slot: nothing is scheduled here'}, h('span', {class: 'sr-only'}, when), 'Free'));
         return;
     }
     grid.append(h('div', {
         class: 'tt-cell' + (cell.clash ? ' clash' : ''),
         style: {background: cell.items[0].colour},
         title: cell.items.map(i => i.tooltip).join('\n\n'),
-    }, cell.items.map(i => h('div', {class: 'tt-item'},
+    }, h('span', {class: 'sr-only'}, when), cell.items.map(i => h('div', {class: 'tt-item'},
         h('strong', {}, i.heading), h('div', {class: 't'}, i.title), h('div', {class: 'd'}, i.details),
         i.joint ? h('div', {class: 'joint'}, i.joint) : null))));
 }
