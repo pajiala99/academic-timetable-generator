@@ -37,7 +37,7 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.17.2</version>
+            <version>2.21.10</version>
         </dependency>
         <!-- Writes "Save as PDF" files directly, without needing a printer -->
         <dependency>
