@@ -19,6 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          verify-signature: true
           cache: maven
       - name: Solver, CSV export and DAO tests
         run: ./mvnw -B -ntp test
@@ -51,6 +52,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          verify-signature: true
           cache: maven
       - name: DataStoreTest on MySQL (wipes timetable_test before every test)
         run: >-

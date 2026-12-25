@@ -77,7 +77,9 @@ spacing and building changes. It rejects every move that would break a hard cons
 
 **Just want to try it?** Download
 [slotwise.jar](https://github.com/pajiala99/academic-timetable-generator/releases/latest/download/slotwise.jar)
-and run it with Java 17 or newer (for example [Eclipse Temurin](https://adoptium.net/)):
+and run it with Java 17 or newer from any vendor (for example
+[Microsoft](https://learn.microsoft.com/java/openjdk/download) or
+[Amazon Corretto](https://aws.amazon.com/corretto/)):
 
 ```bash
 java -jar slotwise.jar --web --embedded --sample     # in your browser, on any computer

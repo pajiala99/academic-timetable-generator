@@ -23,6 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          verify-signature: true
           cache: maven
       - run: ./mvnw -B -ntp package -Pevery-computer
       - run: mv target/slotwise-*-all.jar slotwise.jar
@@ -45,10 +46,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
+      # Java 17 is already on these machines, so nothing is downloaded to try the jar.
+      - run: echo "${JAVA_HOME_17_X64:-$JAVA_HOME_17_arm64}/bin" >> "$GITHUB_PATH"
+      - run: java -version
       - uses: actions/download-artifact@v8
         with:
           name: slotwise
