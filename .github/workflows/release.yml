@@ -83,8 +83,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: slotwise
+      # A release made by hand (when GitHub has no machine of one kind free) keeps the jar it came with.
       - name: Publish the jar with the tag's message
         run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG is already published"; exit 0; fi
           tag=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
           gh api "repos/$GH_REPO/git/tags/$tag" --jq .message > message.md
           gh release create "$TAG" slotwise.jar --verify-tag --title "$(head -n 1 message.md)" --notes "$(tail -n +3 message.md)"
