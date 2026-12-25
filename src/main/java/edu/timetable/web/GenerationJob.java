@@ -53,6 +53,10 @@ final class GenerationJob {
         return true;
     }
 
+    synchronized boolean running() {
+        return running;
+    }
+
     void cancel() {
         cancelRequested = true;
     }
@@ -97,7 +101,7 @@ final class GenerationJob {
                     summary = result.log().get(result.log().size() - 1);
                 }
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) { // an Error too: the page must never just stop without a word
             synchronized (this) {
                 outcome = "ERROR";
                 outcomeText = "Generation failed.";

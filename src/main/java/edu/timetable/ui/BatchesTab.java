@@ -2,6 +2,7 @@ package edu.timetable.ui;
 
 import edu.timetable.model.Batch;
 import edu.timetable.model.Course;
+import edu.timetable.model.TextRules;
 import edu.timetable.service.TimetableService;
 import javafx.collections.FXCollections;
 import javafx.scene.control.ComboBox;
@@ -85,7 +86,8 @@ final class BatchesTab extends EntityTab<Batch> {
         Forms.row(g, 2, "Lab group of", new VBox(6, parent, help));
         return Forms.show(owner(), existing == null ? "Add batch" : "Edit batch " + existing.name(), g,
                 () -> {
-                    if (name.getText().isBlank()) return "Enter a batch name, e.g. CSE-3A.";
+                    String problem = Forms.problem(name, "Enter a batch name, e.g. CSE-3A.", "The batch name", TextRules.BATCH_NAME);
+                    if (problem != null) return problem;
                     if (Forms.parseInt(students.getText(), 1, 10_000) == null) return "Students must be a whole number from 1 to 10000.";
                     return null;
                 },

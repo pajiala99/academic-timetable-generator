@@ -1,5 +1,6 @@
 package edu.timetable.ui;
 
+import edu.timetable.model.TextRules;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -46,6 +47,11 @@ final class Forms {
         return f;
     }
 
+    /** What is wrong with a required text field, or null: see {@link TextRules#problem}. */
+    static String problem(TextField field, String ifEmpty, String what, int max) {
+        return TextRules.problem(field.getText(), ifEmpty, what, max);
+    }
+
     /** The parsed integer, or null if the text is not a whole number within [min, max]. */
     static Integer parseInt(String text, int min, int max) {
         try {
@@ -68,7 +74,7 @@ final class Forms {
     static Double parseDouble(String text, double min) {
         try {
             double v = Double.parseDouble(text.trim());
-            return v < min || Double.isNaN(v) ? null : v;
+            return v < min || !Double.isFinite(v) ? null : v;
         } catch (NumberFormatException e) {
             return null;
         }

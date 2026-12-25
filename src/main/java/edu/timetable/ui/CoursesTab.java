@@ -4,6 +4,7 @@ import edu.timetable.model.Batch;
 import edu.timetable.model.Course;
 import edu.timetable.model.Faculty;
 import edu.timetable.model.RoomType;
+import edu.timetable.model.TextRules;
 import edu.timetable.service.TimetableService;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
@@ -101,8 +102,9 @@ final class CoursesTab extends EntityTab<Course> {
         Forms.row(g, 6, "Room type", type);
         return Forms.show(owner(), existing == null ? "Add course" : "Edit course " + existing.code(), g,
                 () -> {
-                    if (code.getText().isBlank()) return "Enter a course code.";
-                    if (title.getText().isBlank()) return "Enter a title.";
+                    String problem = Forms.problem(code, "Enter a course code.", "The course code", TextRules.COURSE_CODE);
+                    if (problem == null) problem = Forms.problem(title, "Enter a title.", "The title", TextRules.COURSE_TITLE);
+                    if (problem != null) return problem;
                     if (selected(batchBoxes).isEmpty()) return "Tick the batch (or batches) that attend this course.";
                     for (Batch b : selected(batchBoxes)) {
                         if (b.isGroup() && selected(batchBoxes).stream().anyMatch(x -> x.id() == b.parentId()))

@@ -24,11 +24,16 @@ function h(tag, attrs, ...children) {
 }
 
 async function api(method, path, body) {
-    const res = await fetch(path, {
-        method,
-        headers: body === undefined ? {} : {'Content-Type': 'application/json'},
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    let res;
+    try {
+        res = await fetch(path, {
+            method,
+            headers: body === undefined ? {} : {'Content-Type': 'application/json'},
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+    } catch (e) {
+        throw new Error('SlotWise is not answering. If you closed it, start it again, then reload this page.');
+    }
     if (res.status === 204) return null;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
@@ -43,6 +48,9 @@ function toast(message, bad = false) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (t.className = bad ? 'bad' : ''), bad ? 5000 : 2500);
 }
+
+// A button whose action fails and has no message of its own says so here, instead of doing nothing.
+window.addEventListener('unhandledrejection', e => toast((e.reason && e.reason.message) || 'Something went wrong.', true));
 
 function plural(n, word) {
     return `${n} ${n === 1 ? word : word.endsWith('ch') ? word + 'es' : word + 's'}`;
@@ -72,13 +80,12 @@ function hashParams() {
 
 const routes = {};
 let shownRoute = '';
-let leaveCurrent = () => {};
+let visit = 0;
 
 async function render() {
+    const thisVisit = ++visit;
     const name = (location.hash.replace(/^#\//, '').split('?')[0]) || 'dashboard';
     const route = routes[name] ? name : 'dashboard';
-    leaveCurrent();
-    leaveCurrent = () => {};
     for (const a of document.querySelectorAll('#tabs a')) {
         const active = a.dataset.route === route;
         a.classList.toggle('active', active);
@@ -87,12 +94,15 @@ async function render() {
     }
     const main = document.getElementById('view');
     const focused = main.contains(document.activeElement) ? document.activeElement.id : '';
-    main.replaceChildren(h('div', {class: 'spinner'}, 'Loading...'));
+    // Every visit draws in a box of its own, so a slow page can never cover the one opened after it.
+    const page = h('div', {}, h('div', {class: 'spinner'}, 'Loading...'));
+    main.replaceChildren(page);
     try {
-        await routes[route](main);
+        await routes[route](page);
     } catch (e) {
-        main.replaceChildren(h('div', {class: 'error-box', role: 'alert'}, e.message));
+        page.replaceChildren(h('div', {class: 'error-box', role: 'alert'}, e.message));
     }
+    if (thisVisit !== visit) return;
     // Drawing the page again drops the keyboard focus: put it back on the same control, or on a newly opened page.
     const target = (focused && document.getElementById(focused)) || (shownRoute && shownRoute !== route ? main : null);
     if (target) target.focus({preventScroll: true});
@@ -194,10 +204,13 @@ function entityPage(cfg) {
         };
         const called = cfg.called || (it => cfg.describe(it, ctx));
         const edit = (it) => openForm(it ? `Edit ${called(it)}` : `Add ${cfg.noun}`, cfg.form(it, ctx), async (value) => {
-            if (it) await api('PUT', `${cfg.endpoint}/${it.id}`, value);
-            else await api('POST', cfg.endpoint, value);
+            try {
+                if (it) await api('PUT', `${cfg.endpoint}/${it.id}`, value);
+                else await api('POST', cfg.endpoint, value);
+            } finally {
+                await reload(); // after a refusal too: the row may have been deleted meanwhile
+            }
             toast(it ? 'Saved.' : `Added ${cfg.noun}.`);
-            await reload();
         });
         const remove = async (it) => {
             if (!confirm(`Delete ${called(it)}?`)) return;
@@ -227,27 +240,34 @@ function openForm(title, body, save) {
     const dlg = document.getElementById('modal');
     body.node.classList.add('form-fields');
     const error = h('p', {class: 'form-error', role: 'alert'});
+    const saveButton = h('button', {type: 'submit', class: 'btn primary'}, 'Save');
     const form = h('form', {
         onsubmit: async (e) => {
             e.preventDefault();
+            if (saveButton.disabled) return; // a double click must not save twice
+            saveButton.disabled = true;
             error.textContent = '';
             try {
                 await save(body.read());
                 dlg.close();
             } catch (err) {
                 error.textContent = err.message;
+            } finally {
+                saveButton.disabled = false;
             }
         }
     },
         h('h2', {id: 'modal-title'}, title), body.node, error,
         h('div', {class: 'dialog-actions'},
-            h('button', {type: 'button', class: 'btn', onclick: () => dlg.close()}, 'Cancel'),
-            h('button', {type: 'submit', class: 'btn primary'}, 'Save')));
+            h('button', {type: 'button', class: 'btn', onclick: () => dlg.close()}, 'Cancel'), saveButton));
     dlg.replaceChildren(form);
     dlg.showModal();
     const first = form.querySelector('input, select');
     if (first) first.focus();
 }
+
+// The longest texts the database keeps (TextRules in the Java code).
+const LONGEST = {roomCode: 32, building: 64, batchName: 64, facultyName: 100, courseCode: 32, courseTitle: 128, runLabel: 128};
 
 const num = (input) => input.value.trim() === '' ? NaN : Number(input.value);
 
@@ -264,9 +284,9 @@ routes.rooms = entityPage({
         ['Type', r => h('span', {class: 'badge' + (r.type === 'LAB' ? ' lab' : '')}, r.type)],
     ],
     form: (r, ctx) => {
-        const code = h('input', {value: r ? r.code : '', required: true});
+        const code = h('input', {value: r ? r.code : '', maxLength: LONGEST.roomCode, required: true});
         const buildings = [...new Set(ctx.items.map(x => x.building))].sort();
-        const building = h('input', {value: r ? r.building : '', list: 'buildings', required: true});
+        const building = h('input', {value: r ? r.building : '', maxLength: LONGEST.building, list: 'buildings', required: true});
         const capacity = h('input', {type: 'number', min: 1, max: 10000, value: r ? r.capacity : 60});
         const type = select([['LECTURE', 'Lecture room'], ['LAB', 'Lab']], r ? r.type : 'LECTURE');
         return {
@@ -298,7 +318,7 @@ routes.batches = entityPage({
         }],
     ],
     form: (b, ctx) => {
-        const name = h('input', {value: b ? b.name : '', placeholder: 'e.g. CSE-3A'});
+        const name = h('input', {value: b ? b.name : '', maxLength: LONGEST.batchName, placeholder: 'e.g. CSE-3A'});
         const students = h('input', {type: 'number', min: 1, max: 10000, value: b ? b.studentCount : 60});
         const hasGroups = b && ctx.items.some(x => x.parentId === b.id);
         const parents = ctx.items.filter(x => !x.parentId && (!b || x.id !== b.id)).sort((x, y) => x.name.localeCompare(y.name));
@@ -336,7 +356,7 @@ routes.faculty = entityPage({
         ['Unavailable', (f, ctx) => unavailableSummary(f, ctx.week) || h('span', {class: 'muted'}, '-')],
     ],
     form: (f, ctx) => {
-        const name = h('input', {value: f ? f.name : ''});
+        const name = h('input', {value: f ? f.name : '', maxLength: LONGEST.facultyName});
         const limit = h('input', {type: 'number', min: 0, max: 16, value: f ? f.maxPerDay : 0, style: {width: '90px'}});
         const off = new Set((f ? f.unavailable : []).map(t => `${t.day}:${t.period}`));
         const {days, periodsPerDay, dayNames} = ctx.week;
@@ -408,8 +428,8 @@ routes.courses = entityPage({
             return {node: h('p', {}, 'Add batches and faculty first: a course needs a batch to attend it and a teacher to teach it.'),
                 read: () => { throw new Error('Add batches and faculty first.'); }};
         }
-        const code = h('input', {value: c ? c.code : ''});
-        const title = h('input', {value: c ? c.title : ''});
+        const code = h('input', {value: c ? c.code : '', maxLength: LONGEST.courseCode});
+        const title = h('input', {value: c ? c.title : '', maxLength: LONGEST.courseTitle});
         const chosen = new Set(c ? c.batchIds : []);
         const hint = h('div', {class: 'hint'});
         const updateHint = () => {
@@ -462,7 +482,7 @@ routes.generate = async (main) => {
         sessionSpacing: input(4, {min: 0, step: 0.5}), buildingChange: input(2, {min: 0, step: 0.5}),
         roomFit: input(1, {min: 0, step: 0.5}),
     };
-    const label = h('input', {id: 'save-as', placeholder: 'defaults to date and time', 'aria-label': 'Save the timetable as'});
+    const label = h('input', {id: 'save-as', maxLength: LONGEST.runLabel, placeholder: 'defaults to date and time', 'aria-label': 'Save the timetable as'});
     const go = h('button', {class: 'btn primary', type: 'submit'}, 'Generate timetable');
     const cancel = h('button', {class: 'btn', type: 'button', disabled: true, onclick: () => api('POST', '/api/generate/cancel')}, 'Cancel');
 
@@ -527,11 +547,17 @@ routes.generate = async (main) => {
     };
     const poll = async () => {
         clearTimeout(timer);
-        const st = await api('GET', '/api/generate');
-        show(st);
-        if (st.running) timer = setTimeout(poll, 400);
+        try {
+            const st = await api('GET', '/api/generate');
+            show(st);
+            if (st.running && main.isConnected) timer = setTimeout(poll, 400); // stops when another page is opened
+        } catch (e) {
+            stage.textContent = e.message;
+            progress.className = 'progress';
+            go.disabled = false;
+            cancel.disabled = true;
+        }
     };
-    leaveCurrent = () => clearTimeout(timer);
     await poll();
 };
 
@@ -591,7 +617,9 @@ routes.timetable = async (main) => {
 
     const go = (patch) => {
         Object.assign(state, patch);
-        location.hash = `#/timetable?run=${state.run}&view=${state.view}&subject=${state.subject}`;
+        const address = `#/timetable?run=${state.run}&view=${state.view}&subject=${state.subject}`;
+        // Deleting a second run in a row leads to the same address, which alone would not redraw the page.
+        if (location.hash === address) render(); else location.hash = address;
     };
     const runSel = select(runs.map(r => [r.id, `#${r.id}  ${r.label}  (cost ${r.softCost.toFixed(1)})`]), state.run);
     runSel.id = 'run-select';

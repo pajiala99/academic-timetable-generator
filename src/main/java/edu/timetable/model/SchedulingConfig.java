@@ -32,6 +32,11 @@ public record SchedulingConfig(int days, int periodsPerDay, int lunchAfter) {
         return lunchAfter > 0 && period < lunchAfter && period + length > lunchAfter;
     }
 
+    /** The longest session any day can hold: the whole day, or the longer side of the lunch break. */
+    public int longestSession() {
+        return hasLunchBreak() ? Math.max(lunchAfter, periodsPerDay - lunchAfter) : periodsPerDay;
+    }
+
     /** The most sessions of two or more periods one room can host in a day: they cannot overlap or cross lunch. */
     public int longSessionsPerDay() {
         return hasLunchBreak() ? lunchAfter / 2 + (periodsPerDay - lunchAfter) / 2 : periodsPerDay / 2;

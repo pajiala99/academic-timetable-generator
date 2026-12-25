@@ -24,6 +24,7 @@ public final class Database {
     private static final Logger LOG = Logger.getLogger(Database.class.getName());
     public static final String DEFAULT_URL = "jdbc:mysql://localhost:3306/timetable"
             + "?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&connectTimeout=5000";
+    private static final int H2_ALREADY_OPEN = 90020; // another program has the database file open
     private static final String H2_OPTIONS = ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
 
     private final String url;
@@ -108,6 +109,11 @@ public final class Database {
             upgrade(c, st);
             LOG.info("Connected to " + describe() + "; schema ready");
         } catch (SQLException e) {
+            if (isEmbedded() && e.getErrorCode() == H2_ALREADY_OPEN) {
+                LOG.warning("Another program has the database open: " + describe());
+                throw new DataAccessException("SlotWise is already open, as the desktop app or in the browser. Both use the same "
+                        + "built-in database, one at a time: close the other one, then start again.", e);
+            }
             LOG.log(Level.WARNING, "Cannot initialise " + describe(), e);
             throw new DataAccessException("Cannot initialise the database at " + url + ": " + e.getMessage(), e);
         }
@@ -152,7 +158,8 @@ public final class Database {
     /** Short human-readable description, without credentials. */
     public String describe() {
         if (isEmbedded()) {
-            String where = url.substring(0, url.indexOf(';')).replace("jdbc:h2:", "")
+            int options = url.indexOf(';');
+            String where = (options > 0 ? url.substring(0, options) : url).replace("jdbc:h2:", "")
                     .replace(System.getProperty("user.home"), "~");
             return "Embedded H2 database (" + where + ")";
         }

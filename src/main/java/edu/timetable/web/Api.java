@@ -8,6 +8,7 @@ import edu.timetable.model.Dataset;
 import edu.timetable.model.Faculty;
 import edu.timetable.model.Room;
 import edu.timetable.model.SchedulingConfig;
+import edu.timetable.model.TextRules;
 import edu.timetable.model.TimeSlot;
 import edu.timetable.model.TimetableRun;
 import edu.timetable.service.CsvExporter;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** The JSON API behind the web version. Every route validates its input like the desktop forms do. */
 final class Api {
@@ -107,7 +109,7 @@ final class Api {
         out.put("week", week(data.config()));
         out.put("counts", counts);
         out.put("latestRun", runs.isEmpty() ? null : runSummary(runs.get(0)));
-        out.put("generating", job.status().get("running"));
+        out.put("generating", job.running());
         return out;
     }
 
@@ -134,8 +136,9 @@ final class Api {
 
     // ---- validation -----------------------------------------------------------------------------
 
-    private static String required(String value, String message) {
-        if (value == null || value.isBlank()) throw new Http.ApiError(400, message);
+    private static String required(String value, String ifEmpty, String what, int max) {
+        String problem = TextRules.problem(value, ifEmpty, what, max);
+        if (problem != null) throw new Http.ApiError(400, problem);
         return value.trim();
     }
 
@@ -144,15 +147,15 @@ final class Api {
     }
 
     private Room validRoom(Room r, int id) {
-        String code = required(r.code(), "Enter a room code.");
-        String building = required(r.building(), "Enter a building.");
+        String code = required(r.code(), "Enter a room code.", "The room code", TextRules.ROOM_CODE);
+        String building = required(r.building(), "Enter a building.", "The building", TextRules.BUILDING);
         range(r.capacity(), 1, 10_000, "Capacity must be a whole number from 1 to 10000.");
         if (r.type() == null) throw new Http.ApiError(400, "Choose the room type.");
         return new Room(id, code, building, r.capacity(), r.type());
     }
 
     private Batch validBatch(Batch b, int id) {
-        String name = required(b.name(), "Enter a batch name, e.g. CSE-3A.");
+        String name = required(b.name(), "Enter a batch name, e.g. CSE-3A.", "The batch name", TextRules.BATCH_NAME);
         range(b.studentCount(), 1, 10_000, "Students must be a whole number from 1 to 10000.");
         if (b.parentId() != null) {
             Batch parent = store.batches().findById(b.parentId()).orElseThrow(() -> new Http.ApiError(400, "That batch no longer exists."));
@@ -165,7 +168,7 @@ final class Api {
     }
 
     private Faculty validFaculty(Faculty f, int id) {
-        String name = required(f.name(), "Enter a name.");
+        String name = required(f.name(), "Enter a name.", "The name", TextRules.FACULTY_NAME);
         range(f.maxPerDay(), 0, 16, "The daily limit must be from 0 (no limit) to 16 periods.");
         for (TimeSlot t : f.unavailable()) {
             if (t.day() < 0 || t.period() < 0) throw new Http.ApiError(400, "Unavailable slots must be inside the week.");
@@ -174,8 +177,8 @@ final class Api {
     }
 
     private Course validCourse(Course c, int id) {
-        String code = required(c.code(), "Enter a course code.");
-        String title = required(c.title(), "Enter a title.");
+        String code = required(c.code(), "Enter a course code.", "The course code", TextRules.COURSE_CODE);
+        String title = required(c.title(), "Enter a title.", "The title", TextRules.COURSE_TITLE);
         if (store.faculty().findById(c.facultyId()).isEmpty()) throw new Http.ApiError(400, "Choose who teaches this course.");
         List<Batch> chosen = new ArrayList<>();
         for (int b : c.batchIds()) chosen.add(store.batches().findById(b).orElseThrow(() -> new Http.ApiError(400, "That batch no longer exists.")));
@@ -190,12 +193,25 @@ final class Api {
     }
 
     private Object update(Object item) {
-        if (item instanceof Room r) store.rooms().update(r);
-        else if (item instanceof Batch b) store.batches().update(b);
-        else if (item instanceof Faculty f) store.faculty().update(f);
-        else if (item instanceof Course c) store.courses().update(c);
-        else throw new IllegalStateException("unknown entity " + item);
+        if (item instanceof Room r) {
+            stillThere(store.rooms().findById(r.id()), "room");
+            store.rooms().update(r);
+        } else if (item instanceof Batch b) {
+            stillThere(store.batches().findById(b.id()), "batch");
+            store.batches().update(b);
+        } else if (item instanceof Faculty f) {
+            stillThere(store.faculty().findById(f.id()), "person");
+            store.faculty().update(f);
+        } else if (item instanceof Course c) {
+            stillThere(store.courses().findById(c.id()), "course");
+            store.courses().update(c);
+        } else throw new IllegalStateException("unknown entity " + item);
         return item;
+    }
+
+    /** Updating a row that is gone changes nothing, so it must not look like a save. */
+    private static void stillThere(Optional<?> row, String what) {
+        if (row.isEmpty()) throw new Http.ApiError(404, "That " + what + " no longer exists. It was deleted in the meantime.");
     }
 
     private Object delete(String entity, int id) {
@@ -232,11 +248,6 @@ final class Api {
     }
 
     private Map<String, Object> generate(GenerateRequest g) {
-        if (g.days() != null || g.periodsPerDay() != null || g.lunchAfter() != null) {
-            SchedulingConfig current = store.settings().loadConfig();
-            saveWeek(new Week(g.days() == null ? current.days() : g.days(),
-                    g.periodsPerDay() == null ? current.periodsPerDay() : g.periodsPerDay(), g.lunchAfter()));
-        }
         long time = or(g.timeLimitSeconds(), 30L), clique = or(g.cliqueSeconds(), 2L), iterations = or(g.iterations(), 1_000_000L);
         long seed = or(g.seed(), 42L);
         if (time < 1 || time > 3600) throw new Http.ApiError(400, "The search time limit must be from 1 to 3600 seconds.");
@@ -244,11 +255,18 @@ final class Api {
         if (iterations < 0 || iterations > 100_000_000) throw new Http.ApiError(400, "Iterations must be from 0 to 100,000,000.");
         double[] w = {or(g.idleGap(), 3.0), or(g.loadSpread(), 1.0), or(g.sessionSpacing(), 4.0), or(g.buildingChange(), 2.0),
                 or(g.roomFit(), 1.0)};
-        for (double x : w) if (x < 0 || Double.isNaN(x)) throw new Http.ApiError(400, "Weights must be numbers of at least 0.");
+        for (double x : w) if (x < 0 || !Double.isFinite(x)) throw new Http.ApiError(400, "Weights must be numbers of at least 0.");
         TimetableEngine.Options options = new TimetableEngine.Options(clique * 1000,
                 new BacktrackingSolver.Options(time * 1000, 1_000, 1.3, seed),
                 new SimulatedAnnealer.Options(iterations, 0, 0, 0.5, seed),
                 new SoftConstraintEvaluator.Weights(w[0], w[1], w[2], w[3], w[4]));
+        // Everything else is fine, so the new week may be saved: a refused request must change nothing.
+        if (job.running()) throw new Http.ApiError(409, "A timetable is already being generated.");
+        if (g.days() != null || g.periodsPerDay() != null || g.lunchAfter() != null) {
+            SchedulingConfig current = store.settings().loadConfig();
+            saveWeek(new Week(g.days() == null ? current.days() : g.days(),
+                    g.periodsPerDay() == null ? current.periodsPerDay() : g.periodsPerDay(), g.lunchAfter()));
+        }
         String label = g.label() == null || g.label().isBlank()
                 ? "Run " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) : g.label().trim();
         if (!job.start(service, options, label)) throw new Http.ApiError(409, "A timetable is already being generated.");

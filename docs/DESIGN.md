@@ -330,8 +330,11 @@ The JavaFX desktop app (`ui/`) and the browser version (`web/`) sit on the same
 cell (`TimetableGrid.heading / detailsLine / jointWith`), so both show the same thing.
 
 - **Web server**: the JDK's built-in `HttpServer`, bound to `127.0.0.1` only, since there are no
-  accounts. `Api` maps JSON routes (`/api/rooms`, `/api/generate`, `/api/runs/{id}/grid`, ...)
-  to the service, with the same validation messages as the desktop forms. Database refusals
+  accounts. That alone does not keep out other websites open in the same browser, whose pages can
+  send requests to `localhost` too. So the API answers only requests made under this computer's own
+  name (`Host`) and, when the browser names the page they come from (`Origin`), only its own pages. `Api` maps JSON routes (`/api/rooms`, `/api/generate`, `/api/runs/{id}/grid`, ...)
+  to the service, with the same validation messages as the desktop forms (`TextRules` holds the
+  limits both use). Database refusals
   become HTTP 409 with a plain explanation, and bad input becomes 400.
 - **Generation** runs on one background thread (`GenerationJob`). The page polls its stage,
   progress, log and cost trace, and can cancel it.
@@ -347,8 +350,8 @@ cell (`TimetableGrid.heading / detailsLine / jointWith`), so both show the same 
 
 - Lab groups are one level deep (a group cannot itself be split), and a session cannot span
   a lunch break. The week is a plain grid of periods.
-- There are no room preferences or penalties for wasted seats, so a large hall may host a
-  small class.
+- Rooms are weighed only by the room-fit term (a room more than twice too big costs a penalty).
+  There are no preferences for a particular room or building.
 - Saved PDFs are images of the screen layout, so their text cannot be selected or searched.
 - Every run re-plans all meetings. Pinning meetings and repairing an existing timetable
   incrementally would be valuable after small data changes.

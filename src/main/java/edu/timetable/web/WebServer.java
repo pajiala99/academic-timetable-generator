@@ -34,11 +34,19 @@ public final class WebServer {
     public static void main(String[] args) throws IOException {
         AppLog.init();
         List<String> flags = List.of(args);
-        int port = 8080;
-        int i = flags.indexOf("--port");
-        if (i >= 0 && i + 1 < args.length) port = Integer.parseInt(args[i + 1]);
-
-        DataStore store = open(flags.contains("--embedded"));
+        int port = port(flags);
+        if (port < 0) {
+            System.err.println("--port needs a number from 0 to 65535, for example --port 9000.");
+            System.exit(2);
+        }
+        DataStore store;
+        try {
+            store = open(flags.contains("--embedded"));
+        } catch (DataAccessException e) {
+            System.err.println(e.getMessage());
+            System.exit(1);
+            return;
+        }
         TimetableService service = new TimetableService(store);
         if (flags.contains("--sample") && store.isEmpty()) service.replaceWithSampleData();
 
@@ -50,10 +58,22 @@ public final class WebServer {
         if (!flags.contains("--no-browser")) openBrowser(url);
     }
 
+    /** The port after {@code --port}, 8080 without it, or -1 if it is not a port number. */
+    static int port(List<String> flags) {
+        int i = flags.indexOf("--port");
+        if (i < 0) return 8080;
+        try {
+            int port = Integer.parseInt(flags.get(i + 1));
+            return port <= 65535 ? Math.max(port, -1) : -1;
+        } catch (NumberFormatException | IndexOutOfBoundsException e) {
+            return -1;
+        }
+    }
+
     /** Starts the server on the given port, or the next free one; port 0 picks any free port. */
     public static HttpServer start(TimetableService service, int port) throws IOException {
         IOException last = null;
-        for (int attempt = 0; attempt < (port == 0 ? 1 : 10); attempt++) {
+        for (int attempt = 0; attempt < (port == 0 ? 1 : 10) && port + attempt <= 65535; attempt++) {
             try {
                 HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port == 0 ? 0 : port + attempt), 0);
                 server.createContext("/api/", new Api(service).router());

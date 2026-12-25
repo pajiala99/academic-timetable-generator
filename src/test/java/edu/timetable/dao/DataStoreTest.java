@@ -7,6 +7,7 @@ import edu.timetable.model.Faculty;
 import edu.timetable.model.Room;
 import edu.timetable.model.RoomType;
 import edu.timetable.model.SchedulingConfig;
+import edu.timetable.model.TextRules;
 import edu.timetable.model.TimeSlot;
 import edu.timetable.model.TimetableRun;
 import edu.timetable.service.SampleData;
@@ -16,6 +17,11 @@ import edu.timetable.solver.TimetableEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.HashSet;
@@ -57,6 +63,19 @@ class DataStoreTest {
         store.database().initialize();
         store.database().initialize();
         assertTrue(store.isEmpty());
+        assertEquals("Embedded H2 database (mem:plain)", new Database("jdbc:h2:mem:plain", "sa", "").describe(), "an address without options");
+    }
+
+    /** The desktop app and the browser version share one built-in database file, which only one program can open. */
+    private static void saysWhenItIsAlreadyOpen() throws Exception {
+        Path file = Files.createTempFile("slotwise", ".mv.db");
+        try (FileChannel other = FileChannel.open(file, StandardOpenOption.WRITE); FileLock lock = other.lock()) {
+            Database second = new Database("jdbc:h2:file:" + file.toString().replace(".mv.db", "") + ";MODE=MySQL", "sa", "");
+            DataAccessException e = assertThrows(DataAccessException.class, second::initialize);
+            assertTrue(e.getMessage().startsWith("SlotWise is already open"), e.getMessage());
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 
     @Test
@@ -171,6 +190,7 @@ class DataStoreTest {
             st.execute("INSERT INTO faculty (name) VALUES ('Dr. Old')");
             st.execute("INSERT INTO batch (name, student_count) VALUES ('OLD-1', 40)");
         }
+        saysWhenItIsAlreadyOpen();
         DataStore upgraded = new DataStore(old);
         Faculty f = upgraded.faculty().findAll().get(0);
         assertEquals("Dr. Old", f.name());
@@ -186,6 +206,16 @@ class DataStoreTest {
         DataAccessException e = assertThrows(DataAccessException.class,
                 () -> store.rooms().insert(new Room(0, "LH-1", "Other", 30, RoomType.LECTURE)));
         assertTrue(e.isConstraintViolation());
+
+        // The longest texts the forms accept fit the columns, and one character more is refused in words.
+        Room longest = store.rooms().insert(new Room(0, "c".repeat(TextRules.ROOM_CODE), "b".repeat(TextRules.BUILDING), 60, RoomType.LECTURE));
+        assertEquals(longest, store.rooms().findById(longest.id()).orElseThrow());
+        Batch batch = store.batches().insert(new Batch(0, "n".repeat(TextRules.BATCH_NAME), 60));
+        Faculty person = store.faculty().insert(new Faculty(0, "p".repeat(TextRules.FACULTY_NAME)));
+        store.courses().insert(new Course(0, "c".repeat(TextRules.COURSE_CODE), "t".repeat(TextRules.COURSE_TITLE), person.id(), batch.id(), 1, RoomType.LECTURE));
+        assertEquals(null, TextRules.problem(" LH-1 ", "Enter a room code.", "The room code", 4), "spaces around it do not count");
+        assertEquals("The room code can have at most 4 characters; this one has 5.", TextRules.problem("LH-10", "Enter a room code.", "The room code", 4));
+        assertEquals("Enter a room code.", TextRules.problem("  ", "Enter a room code.", "The room code", 4));
     }
 
     @Test
@@ -216,6 +246,17 @@ class DataStoreTest {
         TimetableService.Evaluation ok = service.evaluate(store.loadDataset(), loaded, SoftConstraintEvaluator.Weights.defaults());
         assertTrue(ok.valid(), ok.hardViolations().toString());
         assertEquals(126, ok.placedMeetings());
+
+        // Sessions made longer since: those that no longer fit their day are reported, wherever in the week they are.
+        for (Course c : store.courses().findAll())
+            store.courses().update(new Course(c.id(), c.code(), c.title(), c.facultyId(), c.batchIds(), c.meetingsPerWeek(), 3, c.roomType()));
+        TimetableService.Evaluation longer = service.evaluate(store.loadDataset(), loaded, SoftConstraintEvaluator.Weights.defaults());
+        assertTrue(longer.hardViolations().stream().anyMatch(v -> v.contains("runs past the end of the day from")), longer.hardViolations().toString());
+        assertEquals(126, longer.placedMeetings());
+
+        // A name that is too long must not cost the finished timetable.
+        assertEquals(TextRules.RUN_LABEL, service.save(result, "x".repeat(500)).label().length());
+        store.timetables().delete(store.timetables().findAllSummaries().get(0).id());
 
         // Deleting a room cascades to the entries that used it: the saved run is now incomplete,
         // and re-evaluation says so instead of pretending it is still valid.

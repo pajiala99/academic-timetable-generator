@@ -147,7 +147,7 @@ public class TimetableApp extends Application {
 
     /** MySQL as configured; on failure offers the embedded database. Returns null to quit. */
     private static DataStore openStore(boolean embedded) {
-        if (embedded) return new DataStore(Database.embedded());
+        if (embedded) return openEmbedded();
         Database configured = Database.fromConfig();
         try {
             return new DataStore(configured);
@@ -161,13 +161,16 @@ public class TimetableApp extends Application {
                             + "MySQL in db.properties (see README.md).");
             alert.getButtonTypes().setAll(useEmbedded, quit);
             Optional<ButtonType> choice = alert.showAndWait();
-            if (choice.isPresent() && choice.get() == useEmbedded) {
-                try {
-                    return new DataStore(Database.embedded());
-                } catch (DataAccessException e2) {
-                    Dialogs.error(null, "Could not open the embedded database", e2);
-                }
-            }
+            return choice.isPresent() && choice.get() == useEmbedded ? openEmbedded() : null;
+        }
+    }
+
+    /** The embedded database, or null after saying why it cannot be opened (SlotWise may already be running). */
+    private static DataStore openEmbedded() {
+        try {
+            return new DataStore(Database.embedded());
+        } catch (DataAccessException e) {
+            Dialogs.error(null, "Could not open the embedded database", e);
             return null;
         }
     }

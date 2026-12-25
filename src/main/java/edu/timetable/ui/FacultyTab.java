@@ -3,6 +3,7 @@ package edu.timetable.ui;
 import edu.timetable.model.Course;
 import edu.timetable.model.Faculty;
 import edu.timetable.model.SchedulingConfig;
+import edu.timetable.model.TextRules;
 import edu.timetable.model.TimeSlot;
 import edu.timetable.service.TimetableService;
 import javafx.beans.binding.Bindings;
@@ -87,7 +88,7 @@ final class FacultyTab extends EntityTab<Faculty> {
         Forms.row(g, 1, "Daily limit", limitRow);
         VBox content = new VBox(12, g, help, slots);
         return Forms.show(owner(), existing == null ? "Add faculty member" : "Edit " + existing.name(), content,
-                () -> name.getText().isBlank() ? "Enter a name." : null,
+                () -> Forms.problem(name, "Enter a name.", "The name", TextRules.FACULTY_NAME),
                 () -> {
                     Set<TimeSlot> off = new HashSet<>();
                     // Keep slots outside the current week shape, so shrinking the week never loses data.

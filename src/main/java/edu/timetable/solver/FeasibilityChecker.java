@@ -105,11 +105,15 @@ public final class FeasibilityChecker {
                 }
             } else if (length > periods) {
                 reasons.add(String.format("%s has %d-period sessions, but a day has only %d periods.", course.code(), length, periods));
+            } else if (length > p.config().longestSession()) {
+                reasons.add(String.format("%s has %d-period sessions, but with lunch after P%d at most %d periods follow each other without a break.",
+                        course.code(), length, p.config().lunchAfter(), p.config().longestSession()));
             } else if (length == 1) {
                 reasons.add(String.format("%s: %s is unavailable in every slot of the week.", course.code(), m.faculty().name()));
             } else {
-                reasons.add(String.format("%s has %d-period sessions, but %s never has %d consecutive free periods on one day.",
-                        course.code(), length, m.faculty().name(), length));
+                reasons.add(String.format("%s has %d-period sessions, but %s never has %d consecutive free periods on one day%s.",
+                        course.code(), length, m.faculty().name(), length,
+                        p.config().hasLunchBreak() ? " (a session may not run through lunch)" : ""));
             }
         }
         for (Faculty f : p.faculty()) {

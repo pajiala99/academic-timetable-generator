@@ -119,12 +119,16 @@ public final class SoftConstraintEvaluator {
         return p.room(r).capacity() > 2 * p.meeting(m).studentCount() ? p.durationOf(m) : 0;
     }
 
+    // A saved session may have been made longer since, and then run past the end of its day: the
+    // validator reports it, and the two terms below count only the periods that exist.
+
     int idleGaps(Schedule s, int group) {
         int[] dayMask = new int[days];
+        int wholeDay = (1 << periods) - 1;
         for (int m : p.meetingsOfGroup(group)) {
             int slot = s.slotOf(m);
             if (slot < 0) continue;
-            for (int t = slot; t < slot + p.durationOf(m); t++) dayMask[t / periods] |= 1 << (t % periods);
+            dayMask[slot / periods] |= (((1 << p.durationOf(m)) - 1) << (slot % periods)) & wholeDay;
         }
         int gaps = 0;
         for (int mask : dayMask) {
@@ -142,7 +146,8 @@ public final class SoftConstraintEvaluator {
         for (int m : p.meetingsOfGroup(group)) {
             int slot = s.slotOf(m);
             if (slot < 0) continue;
-            for (int t = slot; t < slot + p.durationOf(m); t++) buildingAt[t] = p.buildingOf(s.roomOf(m));
+            int end = Math.min(slot + p.durationOf(m), (slot / periods + 1) * periods);
+            for (int t = slot; t < end; t++) buildingAt[t] = p.buildingOf(s.roomOf(m));
         }
         int changes = 0;
         for (int d = 0; d < days; d++) {

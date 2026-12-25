@@ -2,6 +2,7 @@ package edu.timetable.service;
 
 import edu.timetable.dao.DataStore;
 import edu.timetable.model.Dataset;
+import edu.timetable.model.TextRules;
 import edu.timetable.model.TimetableRun;
 import edu.timetable.solver.HardConstraintValidator;
 import edu.timetable.solver.Problem;
@@ -53,10 +54,11 @@ public final class TimetableService {
         return result;
     }
 
-    /** Persists a successful run together with its log. */
+    /** Persists a successful run together with its log. A name that is too long is cut: it must never cost a finished timetable. */
     public TimetableRun save(TimetableEngine.Result result, String label) {
         if (!result.success()) throw new IllegalArgumentException("Only successful runs can be saved");
-        TimetableRun run = store.timetables().save(label, result.breakdown().total(), String.join("\n", result.log()), result.entries());
+        String name = label.length() <= TextRules.RUN_LABEL ? label : label.substring(0, TextRules.RUN_LABEL - 3) + "...";
+        TimetableRun run = store.timetables().save(name, result.breakdown().total(), String.join("\n", result.log()), result.entries());
         LOG.info("Saved run #" + run.id() + " (" + result.entries().size() + " entries, soft cost " + result.breakdown().total() + ")");
         return run;
     }

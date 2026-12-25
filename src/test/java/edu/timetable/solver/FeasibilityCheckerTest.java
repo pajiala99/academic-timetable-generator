@@ -146,6 +146,15 @@ class FeasibilityCheckerTest {
         assertTrue(mentions(r, "L1 has 2-period sessions, but Gappy never has 2 consecutive free periods"), r.reasons().toString());
         assertTrue(mentions(r, "L2 has 2-period sessions, but Capped may teach at most 1 periods a day"), r.reasons().toString());
         assertTrue(mentions(r, "L5 has 5-period sessions, but a day has only 4 periods"), r.reasons().toString());
+
+        // When lunch is what makes a session impossible, lunch is blamed, not a teacher who is free all week.
+        Dataset split = new Dataset(new SchedulingConfig(1, 4, 2), List.of(new Room(1, "LAB", "X", 60, RoomType.LAB)),
+                List.of(new Faculty(1, "Free"), new Faculty(2, "Midday", Set.of(new TimeSlot(0, 0), new TimeSlot(0, 3)))), List.of(new Batch(1, "B", 40)),
+                List.of(new Course(1, "L3", "Triple", 1, List.of(1), 1, 3, RoomType.LAB), new Course(2, "L2", "Lab", 2, List.of(1), 1, 2, RoomType.LAB)));
+        FeasibilityReport lunch = check(split);
+        assertTrue(mentions(lunch, "L3 has 3-period sessions, but with lunch after P2 at most 2 periods follow each other"), lunch.reasons().toString());
+        assertTrue(mentions(lunch, "Midday never has 2 consecutive free periods on one day (a session may not run through lunch)"), lunch.reasons().toString());
+        assertFalse(mentions(lunch, "Free"), lunch.reasons().toString());
     }
 
     /**

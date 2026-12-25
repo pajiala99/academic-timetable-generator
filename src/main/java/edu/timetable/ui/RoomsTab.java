@@ -2,6 +2,7 @@ package edu.timetable.ui;
 
 import edu.timetable.model.Room;
 import edu.timetable.model.RoomType;
+import edu.timetable.model.TextRules;
 import edu.timetable.service.TimetableService;
 import javafx.collections.FXCollections;
 import javafx.scene.control.ComboBox;
@@ -44,8 +45,9 @@ final class RoomsTab extends EntityTab<Room> {
         Forms.row(g, 3, "Room type", type);
         return Forms.show(owner(), existing == null ? "Add room" : "Edit room " + existing.code(), g,
                 () -> {
-                    if (code.getText().isBlank()) return "Enter a room code.";
-                    if (building.getEditor().getText().isBlank()) return "Enter a building.";
+                    String problem = Forms.problem(code, "Enter a room code.", "The room code", TextRules.ROOM_CODE);
+                    if (problem == null) problem = Forms.problem(building.getEditor(), "Enter a building.", "The building", TextRules.BUILDING);
+                    if (problem != null) return problem;
                     if (Forms.parseInt(capacity.getText(), 1, 10_000) == null) return "Capacity must be a whole number from 1 to 10000.";
                     return null;
                 },

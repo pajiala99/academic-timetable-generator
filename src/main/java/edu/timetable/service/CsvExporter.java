@@ -22,13 +22,17 @@ import java.util.stream.Collectors;
 
 /** Writes timetables as CSV files that open directly in Excel or LibreOffice. */
 public final class CsvExporter {
+    /** Marks the file as UTF-8: without it Excel garbles every letter outside plain English. */
+    private static final char UTF8_MARK = '\uFEFF';
+
     private CsvExporter() {
     }
 
     /**
-     * One row per meeting and attending batch, sorted by batch, day and period ("3-4" for a
-     * double period), so filtering on the Batch column gives that batch's own classes. Combined classes therefore appear
-     * once per batch, with the other batches listed under "Shared with".
+     * One row per meeting and attending batch, sorted by batch, day and period, so filtering on
+     * the Batch column gives that batch's own classes. Combined classes therefore appear once per
+     * batch, with the other batches listed under "Shared with". A double period is "P3-P4", as on
+     * screen: spreadsheets turn a plain "3-4" into a date.
      */
     public static void writeEntries(Path file, Dataset data, List<TimetableEntry> entries) throws IOException {
         Map<Integer, Course> courses = data.courseById();
@@ -44,16 +48,17 @@ public final class CsvExporter {
             List<String> names = c.batchIds().stream().map(batches::get).filter(b -> b != null).map(Batch::name).toList();
             for (String batch : names) {
                 String others = names.stream().filter(n -> !n.equals(batch)).collect(Collectors.joining("+"));
-                String period = c.periodsPerMeeting() == 1 ? Integer.toString(e.period() + 1)
-                        : (e.period() + 1) + "-" + (e.period() + c.periodsPerMeeting());
+                String period = "P" + (e.period() + 1)
+                        + (c.periodsPerMeeting() == 1 ? "" : "-P" + (e.period() + c.periodsPerMeeting()));
                 rows.add(new String[]{batch, SchedulingConfig.dayName(e.day()), period,
                         c.code(), c.title(), f == null ? "?" : f.name(), r.code(), r.building(), c.roomType().name(), others});
             }
         }
         rows.sort(Comparator.<String[], String>comparing(r -> r[0])
                 .thenComparing(r -> dayIndex(r[1]))
-                .thenComparing(r -> Integer.parseInt(r[2].split("-")[0])));
+                .thenComparing(r -> Integer.parseInt(r[2].split("-")[0].substring(1))));
         try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            w.write(UTF8_MARK);
             line(w, "Batch", "Day", "Period", "Course", "Title", "Faculty", "Room", "Building", "Type", "Shared with");
             for (String[] r : rows) line(w, r);
         }
@@ -63,6 +68,7 @@ public final class CsvExporter {
     public static void writeGrid(Path file, TimetableGrid grid) throws IOException {
         SchedulingConfig config = grid.config();
         try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            w.write(UTF8_MARK);
             String[] header = new String[config.periodsPerDay() + 1];
             header[0] = grid.perspective() + ": " + grid.subject().name();
             for (int p = 0; p < config.periodsPerDay(); p++) header[p + 1] = "P" + (p + 1);

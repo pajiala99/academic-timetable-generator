@@ -46,7 +46,9 @@ final class Http {
     record Request(String method, Matcher path, Map<String, String> query, byte[] body) {
         <T> T body(Class<T> type) {
             try {
-                return JSON.readValue(body, type);
+                T value = JSON.readValue(body, type);
+                if (value == null) throw new ApiError(400, "The request was empty.");
+                return value;
             } catch (IOException e) {
                 Throwable root = e;
                 while (root.getCause() != null) root = root.getCause();
@@ -85,10 +87,30 @@ final class Http {
             return this;
         }
 
+        private static final Pattern THIS_COMPUTER = Pattern.compile("(?i)(localhost|127\\.0\\.0\\.1|\\[::1])(:\\d+)?");
+
+        /**
+         * Does the request come from a page of another website? There are no accounts, so without this
+         * check any site open in the same browser could change or wipe the data. Browsers name the
+         * page's site in {@code Origin}; a foreign {@code Host} means a foreign name was pointed here.
+         */
+        private static boolean foreign(HttpExchange ex) {
+            String host = ex.getRequestHeaders().getFirst("Host"), origin = ex.getRequestHeaders().getFirst("Origin");
+            if (host == null || !THIS_COMPUTER.matcher(host).matches()) return true;
+            return origin != null && !origin.equalsIgnoreCase("http://" + host);
+        }
+
         @Override
         public void handle(HttpExchange ex) throws IOException {
             try (ex) {
                 String path = ex.getRequestURI().getPath();
+                if (foreign(ex)) {
+                    LOG.warning("Refused " + ex.getRequestMethod() + " " + path + " from another site: Host "
+                            + ex.getRequestHeaders().getFirst("Host") + ", Origin " + ex.getRequestHeaders().getFirst("Origin"));
+                    sendJson(ex, 403, Map.of("error", "Only SlotWise's own pages may use it. Open http://localhost:"
+                            + ex.getLocalAddress().getPort() + "/ in your browser."));
+                    return;
+                }
                 Matcher matched = null;
                 Route route = null;
                 boolean pathKnown = false;

@@ -139,7 +139,8 @@ java -jar target/slotwise-1.1.0-all.jar --web --sample        # or: --embedded, 
 
 SlotWise starts a small web server **on your own computer** (`127.0.0.1`, port 8080 or the
 next free one) and opens your browser at `http://localhost:8080`. Nobody else on the network
-can reach it. It uses the same database settings as the desktop app; if MySQL cannot be
+can reach it, and other websites open in your browser cannot use it either: every request that
+does not come from SlotWise's own pages is refused. It uses the same database settings as the desktop app; if MySQL cannot be
 reached it says so in the terminal and uses the embedded database. Press Ctrl+C to stop it.
 
 - **Dashboard**: counts, the latest timetable, and "Generate timetable" in one click.
@@ -272,7 +273,8 @@ There are 54 tests. Highlights:
 - the clique finder matches exhaustive search;
 - the annealer's incremental cost deltas equal full recomputation, and it never breaks a
   hard constraint;
-- the web API works over real HTTP: pages, validation, refusals, generation, grids and CSV;
+- the web API works over real HTTP: pages, validation, refusals (other websites included),
+  generation, grids and CSV;
 - the DAO layer works against H2 in MySQL mode, and a database created by the first release is
   upgraded in place (new columns added, data kept).
 
@@ -319,6 +321,9 @@ academic-timetable-generator/
   password.
 - **"Unsupported JavaFX configuration: classes were loaded from 'unnamed module'"**: this is
   a harmless warning when JavaFX is on the classpath.
+- **"SlotWise is already open"**: the desktop app and the browser version share the built-in
+  database file, which one program at a time can open. Close the other one first. With MySQL both
+  can run together.
 - **Something went wrong and you want details**: see the log file `~/.timetable/slotwise0.log`.
 - **A saved timetable is marked as no longer matching the data**: you edited courses, rooms
   or availability after generating it. Generate a new one.

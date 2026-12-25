@@ -30,11 +30,14 @@ class CsvExporterTest {
         Path flat = dir.resolve("all.csv");
         CsvExporter.writeEntries(flat, data, r.entries());
         List<String> lines = Files.readAllLines(flat);
-        assertEquals("Batch,Day,Period,Course,Title,Faculty,Room,Building,Type,Shared with", lines.get(0));
+        // Without the mark Excel reads the file in an old encoding and garbles names; "1-2" it would turn into a date.
+        assertEquals("\uFEFFBatch,Day,Period,Course,Title,Faculty,Room,Building,Type,Shared with", lines.get(0));
         // One row per meeting and attending batch: combined classes appear under each batch.
         int expected = data.courses().stream().mapToInt(c -> c.meetingsPerWeek() * c.batchIds().size()).sum();
         assertEquals(1 + expected, lines.size());
         assertTrue(lines.stream().anyMatch(l -> l.startsWith("CSE-1A,") && l.contains("HS102") && l.endsWith(",CSE-1B")));
+        assertTrue(lines.stream().skip(1).allMatch(l -> l.split(",")[2].matches("P\\d+(-P\\d+)?")), lines.toString());
+        assertTrue(lines.stream().anyMatch(l -> l.startsWith("CSE-1A G1,") && l.matches("[^,]+,\\w+,P\\d+-P\\d+,.*")));
 
         TimetableGrid.Subject batch = TimetableGrid.subjects(data, TimetableGrid.Perspective.BATCH).stream()
                 .filter(x -> x.name().equals("CSE-1A G1")).findFirst().orElseThrow();
@@ -43,7 +46,7 @@ class CsvExporterTest {
         CsvExporter.writeGrid(view, grid);
         List<String> rows = Files.readAllLines(view);
         assertEquals(1 + data.config().days(), rows.size());
-        assertTrue(rows.get(0).startsWith("Batch: " + batch.name() + ",P1,"));
+        assertTrue(rows.get(0).startsWith("\uFEFFBatch: " + batch.name() + ",P1,"));
         // Lab group G1 sits through CSE-1A's 18 lecture periods (HS102 included) and its own two double-period labs.
         assertEquals(22, grid.occupiedCells());
     }
