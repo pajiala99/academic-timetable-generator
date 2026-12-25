@@ -124,4 +124,32 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- mvn package -Pevery-computer  ->  one jar whose desktop window opens on Windows, Linux and
+             Apple Silicon Macs. Without it the jar holds the window system of this computer only. -->
+        <profile>
+            <id>every-computer</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.openjfx</groupId>
+                    <artifactId>javafx-graphics</artifactId>
+                    <version>${javafx.version}</version>
+                    <classifier>win</classifier>
+                </dependency>
+                <dependency>
+                    <groupId>org.openjfx</groupId>
+                    <artifactId>javafx-graphics</artifactId>
+                    <version>${javafx.version}</version>
+                    <classifier>linux</classifier>
+                </dependency>
+                <dependency>
+                    <groupId>org.openjfx</groupId>
+                    <artifactId>javafx-graphics</artifactId>
+                    <version>${javafx.version}</version>
+                    <classifier>mac-aarch64</classifier>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 </project>

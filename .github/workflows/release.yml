@@ -1,0 +1,90 @@
+name: release
+
+# Builds the one jar people download, tries it on Windows, Linux and macOS, and publishes it.
+# To make a release, push an annotated tag; its first line becomes the title, the rest the notes:
+#   git tag -a v1.2.3 -F notes.md && git push origin v1.2.3
+# Started by hand (Actions > release > Run workflow) it builds and tries the jar without publishing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: tests and jar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - run: ./mvnw -B -ntp package -Pevery-computer
+      - run: mv target/slotwise-*-all.jar slotwise.jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slotwise
+          path: slotwise.jar
+
+  try:
+    name: try it on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v8
+        with:
+          name: slotwise
+      - name: Open the desktop window and generate a timetable
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} java -cp slotwise.jar scripts/DesktopCheck.java desktop-${{ matrix.os }}.png
+      - name: Start the browser version and ask for its data
+        run: |
+          java -jar slotwise.jar --web --embedded --no-browser --port 8090 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8090/api/summary | grep '"meetings":126' && exit 0
+            sleep 1
+          done
+          exit 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: picture-${{ matrix.os }}
+          path: desktop-*.png
+
+  publish:
+    needs: try
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: slotwise
+      - name: Publish the jar with the tag's message
+        run: |
+          tag=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
+          gh api "repos/$GH_REPO/git/tags/$tag" --jq .message > message.md
+          gh release create "$TAG" slotwise.jar --verify-tag --title "$(head -n 1 message.md)" --notes "$(tail -n +3 message.md)"

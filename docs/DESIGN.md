@@ -76,7 +76,7 @@ weights can be changed in the Generate tab.
 
 ## 2. Complexity and structure
 
-The decision problem "is there a timetable satisfying H1–H5?" is NP-complete. It contains
+The decision problem "is there a timetable satisfying H1–H7?" is NP-complete. It contains
 graph k-colouring (Karp, 1972), and even the restricted class–teacher problem becomes
 NP-complete once teachers have unavailable periods (Even, Itai & Shamir, 1976).
 
@@ -153,12 +153,12 @@ infeasibility. Proofs that n+1 pigeons do not fit into n holes require exponenti
 tree-like resolution (Haken, 1985), which is what a backtracking search explores. Two
 measured cases:
 - **Over-subscribed sample** (36 periods for CSE-3A in a 35-slot week). The clique bound
-  proves infeasibility in **2 ms**. Search alone was still running after about **6 million
-  nodes** when the 20 s limit stopped it (CLI `--overloaded --no-precheck`; test
+  proves infeasibility in **1 ms**. Search alone was still running after **23 million nodes**
+  when the 20 s limit stopped it (CLI `--overloaded --no-precheck`; test
   `BacktrackingSolverTest.pigeonholeInfeasibilityNeedsTheCliqueBound`).
 - **20-batch instance with one lab room too few** (31 double lab sessions, room for 30). The
-  long-session check (5) proves it in **0.14 s**. Before that check existed, the search ran
-  for 30 s and gave up.
+  long-session check (5) proves it in **20 ms**. Search alone had no answer after 2 million
+  nodes and 20 s (CLI `--synthetic 20 --seed 1 --room-use 1.05 --no-precheck`).
 
 ## 4. Backtracking search (`solver/BacktrackingSolver`)
 
@@ -236,8 +236,8 @@ The annealer starts from the search's clash-free timetable and keeps occupancy t
 - **Feasibility filter.** Before a move is applied, the annealer checks it against the
   occupancy tables (student groups, teachers, rooms, for every period of the meetings
   involved), the allowed starts and rooms, and the teachers' per-day loads against their
-  limits. This takes a handful of lookups per period. Infeasible proposals are rejected outright, so **every state visited satisfies
-  H1–H5**. In practice 60–80% of proposals are rejected this way, because a typical batch
+  limits. This takes a handful of lookups per period. Infeasible proposals are rejected outright,
+  so **every state visited satisfies H1–H7**. In practice 70–80% of proposals are rejected this way, because a typical batch
   already uses 65–80% of its slots.
 - **Incremental cost.** The change in cost is the cost of the affected entities after the
   move minus before. Those entities are the student groups, teachers and courses of the one or
@@ -249,13 +249,13 @@ The annealer starts from the search's clash-free timetable and keeps occupancy t
   half the time (`T0 = mean uphill Δ / ln 2`). The best timetable seen is returned. The
   running cost is re-synchronised every 20,000 iterations to remove floating-point drift. A
   given seed always produces the same result.
-- **Effect.** On the sample, soft cost goes from 508 to 49 in 1,000,000 iterations (about
-  0.6 s): idle gaps 48 → 0, building changes 49 → 0, uneven teacher load 106 → 8. Larger
-  instances improve by about 80–88%. More iterations help on large inputs.
+- **Effect.** On the sample, soft cost goes from 522 to 52 in 1,000,000 iterations (about
+  0.3 s): idle gaps 53 → 0, building changes 48 → 2, uneven teacher load 98 → 8. Larger
+  instances improve by about 80–86%. More iterations help on large inputs.
 
 ## 6. Verification
 
-- **Independent validator** (`solver/HardConstraintValidator`). It re-checks H1–H5 directly
+- **Independent validator** (`solver/HardConstraintValidator`). It re-checks H1–H7 directly
   from the dataset, without using the conflict graph or the domains. The engine runs it
   after search and after annealing, and treats any violation as an internal error instead of
   saving the result. The Timetable tab runs it again against the *current* data every time a

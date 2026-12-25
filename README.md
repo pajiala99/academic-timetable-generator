@@ -75,8 +75,16 @@ spacing and building changes. It rejects every move that would break a hard cons
 
 ## Quick start
 
-**You need:** a JDK, version 17 or newer (21 LTS recommended, for example
-[Eclipse Temurin](https://adoptium.net/)). Maven is *not* required: the included Maven
+**Just want to try it?** Download
+[slotwise.jar](https://github.com/pajiala99/academic-timetable-generator/releases/latest/download/slotwise.jar)
+and run it with Java 17 or newer (for example [Eclipse Temurin](https://adoptium.net/)):
+
+```bash
+java -jar slotwise.jar --web --embedded --sample     # in your browser, on any computer
+java -jar slotwise.jar --embedded --sample           # desktop window, on Windows, Linux or an Apple Silicon Mac
+```
+
+**To build it yourself you need:** a JDK, version 17 or newer (21 LTS recommended). Maven is *not* required: the included Maven
 Wrapper (`mvnw` / `mvnw.cmd`) downloads it on first use. MySQL 8 is optional at first (see
 below).
 
@@ -123,8 +131,11 @@ java -jar target/slotwise-1.1.0-all.jar           # desktop app; add --embedded 
 java -jar target/slotwise-1.1.0-all.jar --web     # browser version (see below)
 ```
 
-The jar bundles JavaFX for the operating system it was **built on**, so build it on the kind
-of machine you will run it on.
+The jar holds the window system of the computer it was **built on**. Add `-Pevery-computer` for
+one jar that opens on Windows, Linux and Apple Silicon Macs, like the one on the
+[releases page](https://github.com/pajiala99/academic-timetable-generator/releases/latest). On an
+Intel Mac or an ARM computer with Linux or Windows, build it there, or use the browser version,
+which needs no window system.
 
 ### Opening in an IDE
 
@@ -140,8 +151,9 @@ java -jar target/slotwise-1.1.0-all.jar --web --sample        # or: --embedded, 
 SlotWise starts a small web server **on your own computer** (`127.0.0.1`, port 8080 or the
 next free one) and opens your browser at `http://localhost:8080`. Nobody else on the network
 can reach it, and other websites open in your browser cannot use it either: every request that
-does not come from SlotWise's own pages is refused. It uses the same database settings as the desktop app; if MySQL cannot be
-reached it says so in the terminal and uses the embedded database. Press Ctrl+C to stop it.
+does not come from SlotWise's own pages is refused. It uses the same database settings as the
+desktop app; if MySQL cannot be reached it says so in the terminal and uses the embedded
+database. Press Ctrl+C to stop it.
 
 - **Dashboard**: counts, the latest timetable, and "Generate timetable" in one click.
 - **Rooms, Batches, Faculty, Courses**: searchable tables with add / edit / delete forms. They
@@ -241,21 +253,25 @@ arguments, the verification strategy, measured results and limitations.
 
 ### Measured results
 
-Single runs on a cloud container with the default settings (1,000,000 annealing iterations,
-which take well under a second). Synthetic instances have a double-period lab course per
+Single runs of the command-line version of 1.2.3 on an Apple M4 Mac with the default settings
+(1,000,000 annealing iterations, which take about a quarter of a second). Synthetic instances have a double-period lab course per
 batch and some combined electives.
 
 | Instance | Meetings | Clique bound | Search | Soft cost: before → after annealing |
 |---|---:|---|---|---|
-| Sample department | 126 | 25, proven in 2 ms | 126 nodes, 0 backtracks, 10 ms | 508 → 49 |
-| Synthetic, 12 batches | 313–314 | 28, 3 ms | 0 backtracks, 19–23 ms | 999–1,191 → 142–160 |
-| Synthetic, 20 batches | 515–519 | 28, 5–6 ms | 0 backtracks, 31–42 ms | 1,776–1,884 → 281–314 |
-| Synthetic, 40 batches | 1,042–1,048 | 28, 9–10 ms | 1 restart, 91–98 ms | 3,597–3,700 → 684–708 |
-| Over-subscribed sample (36 periods for one batch, 35 slots) | 137 | **36 > 35: infeasible, proven in 2 ms** | search alone: timeout after about 6 million nodes (20 s limit) | n/a |
-| 20 batches with one lab room too few (31 double sessions, room for 30) | 515 | **long-session check: infeasible, proven in 0.14 s** | an earlier version searched for 30 s and gave up | n/a |
+| Sample department | 126 | 25, proven in 1 ms | 126 nodes, 0 backtracks, 4 ms | 522 → 52 |
+| Synthetic, 12 batches | 313–314 | 28, 1–2 ms | 0 backtracks, 9–10 ms | 999–1,191 → 161–170 |
+| Synthetic, 20 batches | 515–519 | 28, 2 ms | 0 backtracks, 12–13 ms | 1,776–1,884 → 284–322 |
+| Synthetic, 40 batches | 1,042–1,048 | 28, 3–4 ms | 1 restart, 39–46 ms | 3,597–3,700 → 705–735 |
+| Over-subscribed sample (36 periods for one batch, 35 slots) | 137 | **36 > 35: infeasible, proven in 1 ms** | search alone: no answer after 23 million nodes (20 s limit) | n/a |
+| 20 batches with one lab room too few (31 double sessions, room for 30) | 515 | **long-session check: infeasible, proven in 20 ms** | search alone: no answer after 2 million nodes (20 s limit) | n/a |
 
-On room-scarce synthetic instances (`--room-use 0.99`, 510–790 meetings), 24 of 24 were
-solved; 7 needed restarts, the hardest 6,975 nodes and 0.27 s.
+The desktop and browser versions read the sample in another order (from the database), so there
+the cost goes from 472 to 60.
+
+On room-scarce synthetic instances (`--room-use 0.99`, 20, 25 and 30 batches, seeds 1 to 8,
+514–784 meetings), 24 of 24 were solved, each in 0.1 s or less; 9 needed restarts, the hardest
+9,708 nodes.
 
 ## Tests
 
@@ -297,6 +313,8 @@ academic-timetable-generator/
 │                                    PDFBox, JUnit 5)
 ├── db.properties.example            database settings template
 ├── docs/                            DESIGN.md, diagrams/ (UML + ER, PlantUML/Graphviz sources), report/ (report + slides PDF), screenshots
+├── scripts/                         DesktopCheck.java: opens the real app and generates a timetable. The release
+│                                    workflow runs it on Windows, Linux and macOS before publishing the jar
 └── src/
     ├── main/java/edu/timetable/
     │   ├── model/     shared records: Room, Batch, Faculty, Course, TimeSlot, Dataset, ...
